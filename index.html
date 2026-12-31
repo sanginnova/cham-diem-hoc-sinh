@@ -2840,19 +2840,37 @@
           mML = searchFiducialInBox(hintBoxes.ml, "ml");
           mMR = searchFiducialInBox(hintBoxes.mr, "mr");
         } else {
-          // Predict ML & MR from 4 outer corners using linear interpolation along left/right edges
-          const tL = (tpl.extraAnchors.ml.y - tpl.corners.tl.y) / Math.max(1, tpl.corners.bl.y - tpl.corners.tl.y);
-          const tR = (tpl.extraAnchors.mr.y - tpl.corners.tr.y) / Math.max(1, tpl.corners.br.y - tpl.corners.tr.y);
-          const predML = {
-            x: tlOut.x + tL * (blOut.x - tlOut.x),
-            y: tlOut.y + tL * (blOut.y - tlOut.y)
-          };
-          const predMR = {
-            x: trOut.x + tR * (brOut.x - trOut.x),
-            y: trOut.y + tR * (brOut.y - trOut.y)
-          };
-          mML = localSnapCorner(predML.x, predML.y, Math.round(0.06 * w));
-          mMR = localSnapCorner(predMR.x, predMR.y, Math.round(0.06 * w));
+          // If outer 4 corners failed (e.g. BL/BR cropped at bottom), solve TOP 4 large anchors (TL, TR, ML, MR) directly!
+          const outerOk = [tlOut.ok, trOut.ok, blOut.ok, brOut.ok].filter(Boolean).length;
+          if (outerOk < 4) {
+            const topTL = localSnapCorner(tpl.corners.tl.x * sx, tpl.corners.tl.y * sy, Math.round(0.16 * w));
+            const topTR = localSnapCorner(tpl.corners.tr.x * sx, tpl.corners.tr.y * sy, Math.round(0.16 * w));
+            const topML = localSnapCorner(tpl.extraAnchors.ml.x * sx, tpl.extraAnchors.ml.y * sy, Math.round(0.16 * w));
+            const topMR = localSnapCorner(tpl.extraAnchors.mr.x * sx, tpl.extraAnchors.mr.y * sy, Math.round(0.16 * w));
+            if (topTL.ok && topTR.ok && topML.ok && topMR.ok) {
+              tlOut = topTL; trOut = topTR; mML = topML; mMR = topMR;
+              const H_tmp = computeHomographyMatrix(
+                [tpl.corners.tl, tpl.corners.tr, tpl.extraAnchors.ml, tpl.extraAnchors.mr],
+                [topTL, topTR, topML, topMR]
+              );
+              if (H_tmp) {
+                const proj = pt => {
+                  const den = H_tmp[6] * pt.x + H_tmp[7] * pt.y + 1.0;
+                  return { x: (H_tmp[0] * pt.x + H_tmp[1] * pt.y + H_tmp[2]) / den, y: (H_tmp[3] * pt.x + H_tmp[4] * pt.y + H_tmp[5]) / den, ok: true };
+                };
+                blOut = proj(tpl.corners.bl);
+                brOut = proj(tpl.corners.br);
+              }
+            }
+          }
+          if (!mML || !mMR) {
+            const tL = (tpl.extraAnchors.ml.y - tpl.corners.tl.y) / Math.max(1, tpl.corners.bl.y - tpl.corners.tl.y);
+            const tR = (tpl.extraAnchors.mr.y - tpl.corners.tr.y) / Math.max(1, tpl.corners.br.y - tpl.corners.tr.y);
+            const predML = { x: tlOut.x + tL * (blOut.x - tlOut.x), y: tlOut.y + tL * (blOut.y - tlOut.y) };
+            const predMR = { x: trOut.x + tR * (brOut.x - trOut.x), y: trOut.y + tR * (brOut.y - trOut.y) };
+            mML = localSnapCorner(predML.x, predML.y, Math.round(0.06 * w));
+            mMR = localSnapCorner(predMR.x, predMR.y, Math.round(0.06 * w));
+          }
         }
         extraOut = {
           ml: mML && mML.ok ? { x: mML.x, y: mML.y, ok: true } : null,

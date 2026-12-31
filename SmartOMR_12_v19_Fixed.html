@@ -1041,6 +1041,10 @@
           bl: { x: 50.0, y: 1051.0 },
           br: { x: 765.0, y: 1051.0 }
         },
+        extraAnchors: {
+          ml: { x: 46.1, y: 366.9 },
+          mr: { x: 767.9, y: 354.6 }
+        },
         markerInRef: 8.5,
         markerOutRef: 20.0,
         made: { cols: [716.7, 731.9, 746.8], y0: 136.5, dy: 20.75 },
@@ -1081,8 +1085,11 @@
       const tpl = SHEET_TEMPLATES[templateId] || SHEET_TEMPLATES.v19;
       appState.activeTemplateId = tpl.id;
       REF_CORNERS = tpl.corners;
+      appState.extraAnchors = null;
       _cachedHomographyKey = "";
       _cachedHomography = null;
+      _cachedTopHomography = null;
+      _cachedBotHomography = null;
       try { localStorage.setItem("smartomr_sheet_template", tpl.id); } catch (e) {}
 
       const sel = document.getElementById("selSheetTemplate");
@@ -1136,6 +1143,7 @@
         bl: { x: 243.0, y: 1106.0 },
         br: { x: 792.0, y: 1101.0 }
       },
+      extraAnchors: null,
       currentScan: {
         studentName: "Đào Duy Khánh",
         studentClass: "12B1",
@@ -1176,6 +1184,8 @@
     // interpolate using the current 4 corners (tl, tr, bl, br) on the active image.
     let _cachedHomographyKey = "";
     let _cachedHomography = null;
+    let _cachedTopHomography = null;
+    let _cachedBotHomography = null;
 
     function computeHomographyMatrix(srcPts, dstPts) {
       const A = [];
@@ -1215,16 +1225,33 @@
 
     function refToImagePoint(rx, ry) {
       const c = appState.corners;
-      const key = `${c.tl.x.toFixed(2)},${c.tl.y.toFixed(2)}|${c.tr.x.toFixed(2)},${c.tr.y.toFixed(2)}|${c.bl.x.toFixed(2)},${c.bl.y.toFixed(2)}|${c.br.x.toFixed(2)},${c.br.y.toFixed(2)}`;
+      const ex = appState.extraAnchors;
+      const tpl = getActiveTemplate();
+      const has6 = !!(tpl.extraAnchors && ex && ex.ml && ex.mr);
+      const key = `${tpl.id}|${c.tl.x.toFixed(2)},${c.tl.y.toFixed(2)}|${c.tr.x.toFixed(2)},${c.tr.y.toFixed(2)}|${c.bl.x.toFixed(2)},${c.bl.y.toFixed(2)}|${c.br.x.toFixed(2)},${c.br.y.toFixed(2)}` +
+        (has6 ? `|${ex.ml.x.toFixed(2)},${ex.ml.y.toFixed(2)}|${ex.mr.x.toFixed(2)},${ex.mr.y.toFixed(2)}` : "");
       if (key !== _cachedHomographyKey) {
         _cachedHomography = computeHomographyMatrix(
           [REF_CORNERS.tl, REF_CORNERS.tr, REF_CORNERS.bl, REF_CORNERS.br],
           [c.tl, c.tr, c.bl, c.br]
         );
+        if (has6) {
+          _cachedTopHomography = computeHomographyMatrix(
+            [REF_CORNERS.tl, REF_CORNERS.tr, tpl.extraAnchors.ml, tpl.extraAnchors.mr],
+            [c.tl, c.tr, ex.ml, ex.mr]
+          );
+          _cachedBotHomography = computeHomographyMatrix(
+            [tpl.extraAnchors.ml, tpl.extraAnchors.mr, REF_CORNERS.bl, REF_CORNERS.br],
+            [ex.ml, ex.mr, c.bl, c.br]
+          );
+        } else {
+          _cachedTopHomography = null;
+          _cachedBotHomography = null;
+        }
         _cachedHomographyKey = key;
       }
-      if (_cachedHomography) {
-        const H = _cachedHomography;
+      const H = has6 ? (ry < 362 ? (_cachedTopHomography || _cachedHomography) : (_cachedBotHomography || _cachedHomography)) : _cachedHomography;
+      if (H) {
         const denom = H[6] * rx + H[7] * ry + 1.0;
         if (Math.abs(denom) > 1e-6) {
           return {
@@ -2155,6 +2182,7 @@
         bl: { x: REF_CORNERS.bl.x * sx, y: REF_CORNERS.bl.y * sy },
         br: { x: REF_CORNERS.br.x * sx, y: REF_CORNERS.br.y * sy }
       };
+      appState.extraAnchors = null;
       runOMRGrading();
       showToast("Đã đặt lại tọa độ 4 góc chuẩn");
     }
@@ -2177,12 +2205,20 @@
         bl: { x: res.corners.bl.x * sx, y: res.corners.bl.y * sy },
         br: { x: res.corners.br.x * sx, y: res.corners.br.y * sy }
       };
+      appState.extraAnchors = (res.extra && res.extra.ml && res.extra.mr && res.extra.ml.ok && res.extra.mr.ok)
+        ? {
+            ml: { x: res.extra.ml.x * sx, y: res.extra.ml.y * sy },
+            mr: { x: res.extra.mr.x * sx, y: res.extra.mr.y * sy }
+          }
+        : null;
       runOMRGrading();
+      const totalNeed = getActiveTemplate().extraAnchors ? 6 : 4;
+      const totalOk = res.okCount + (appState.extraAnchors ? 2 : 0);
       if (!silent) {
         showToast(
-          res.okCount === 4
-            ? "Đã tự động bắt chuẩn 4/4 góc định vị OMR!"
-            : `Đã bắt ${res.okCount}/4 góc — kiểm tra và căn chỉnh 4 góc nếu cần.`
+          totalOk === totalNeed
+            ? `Đã tự động bắt chuẩn ${totalOk}/${totalNeed} điểm neo ô vuông đen!`
+            : `Đã bắt ${totalOk}/${totalNeed} điểm neo — kiểm tra và căn chỉnh nếu cần.`
         );
       }
       return res.okCount;
@@ -2442,6 +2478,34 @@
         }
       }
 
+      // Optional 2 extra mid-edge anchors (ML, MR) for 6-anchor templates (Mẫu 2 CĐN1)
+      let extraOut = null;
+      if (tpl.extraAnchors) {
+        let mML = null, mMR = null;
+        if (hintBoxes && hintBoxes.ml && hintBoxes.mr) {
+          mML = searchFiducialInBox(hintBoxes.ml, "ml");
+          mMR = searchFiducialInBox(hintBoxes.mr, "mr");
+        } else {
+          // Predict ML & MR from 4 outer corners using linear interpolation along left/right edges
+          const tL = (tpl.extraAnchors.ml.y - tpl.corners.tl.y) / Math.max(1, tpl.corners.bl.y - tpl.corners.tl.y);
+          const tR = (tpl.extraAnchors.mr.y - tpl.corners.tr.y) / Math.max(1, tpl.corners.br.y - tpl.corners.tr.y);
+          const predML = {
+            x: tlOut.x + tL * (blOut.x - tlOut.x),
+            y: tlOut.y + tL * (blOut.y - tlOut.y)
+          };
+          const predMR = {
+            x: trOut.x + tR * (brOut.x - trOut.x),
+            y: trOut.y + tR * (brOut.y - trOut.y)
+          };
+          mML = localSnapCorner(predML.x, predML.y, Math.round(0.06 * w));
+          mMR = localSnapCorner(predMR.x, predMR.y, Math.round(0.06 * w));
+        }
+        extraOut = {
+          ml: mML && mML.ok ? { x: mML.x, y: mML.y, ok: true } : null,
+          mr: mMR && mMR.ok ? { x: mMR.x, y: mMR.y, ok: true } : null
+        };
+      }
+
       const okCount = [tlOut.ok, trOut.ok, blOut.ok, brOut.ok].filter(Boolean).length;
       return {
         corners: {
@@ -2450,6 +2514,7 @@
           bl: { x: blOut.x, y: blOut.y },
           br: { x: brOut.x, y: brOut.y }
         },
+        extra: extraOut,
         okCount
       };
     }
@@ -2811,9 +2876,10 @@
           const sheetX = ox + (vidW - sheetW) / 2;
           const sheetY = oy + Math.max(12, (vidH - sheetH) * 0.40);
 
-          // Chuẩn hóa tọa độ vật lý 4 ô vuông đen góc theo đúng Mẫu phiếu đang chọn
+          // Chuẩn hóa tọa độ vật lý 4 (Mẫu 1) hoặc 6 (Mẫu 2) ô vuông đen lớn theo đúng Mẫu phiếu đang chọn
           const tpl = getActiveTemplate();
           const lgc = tpl.liveGuideCorners || tpl.corners;
+          const has6 = !!tpl.extraAnchors;
           const gxTL = sheetX + sheetW * (lgc.tl.x / 815.0);
           const gyTL = sheetY + sheetH * (lgc.tl.y / 1135.0);
           const gxTR = sheetX + sheetW * (lgc.tr.x / 815.0);
@@ -2822,31 +2888,46 @@
           const gyBL = sheetY + sheetH * (lgc.bl.y / 1135.0);
           const gxBR = sheetX + sheetW * (lgc.br.x / 815.0);
           const gyBR = sheetY + sheetH * (lgc.br.y / 1135.0);
+          const gxML = has6 ? sheetX + sheetW * (tpl.extraAnchors.ml.x / 815.0) : 0;
+          const gyML = has6 ? sheetY + sheetH * (tpl.extraAnchors.ml.y / 1135.0) : 0;
+          const gxMR = has6 ? sheetX + sheetW * (tpl.extraAnchors.mr.x / 815.0) : 0;
+          const gyMR = has6 ? sheetY + sheetH * (tpl.extraAnchors.mr.y / 1135.0) : 0;
 
           const guideW = ((gxTR - gxTL) + (gxBR - gxBL)) / 2;
           const guideH = ((gyBL - gyTL) + (gyBR - gyTR)) / 2;
 
-          // 4 Ô đỏ căn góc đặt chuẩn xác tại đúng tâm 4 ô vuông đen góc, dung sai rộng vừa vặn
-          const boxW = Math.round(guideW * 0.38);
-          const boxH = Math.round(guideH * 0.25);
+          // Ô ngắm căn điểm neo: Mẫu 2 dùng 6 ô gọn chuẩn xác tại 6 ô vuông đen lớn; Mẫu 1 dùng 4 ô góc
+          const boxW = Math.round(guideW * (has6 ? 0.24 : 0.38));
+          const boxH = Math.round(guideH * (has6 ? 0.14 : 0.25));
           const boxes = {
             tl: { x: gxTL - boxW * 0.5, y: gyTL - boxH * 0.5, w: boxW, h: boxH, label: "1" },
             tr: { x: gxTR - boxW * 0.5, y: gyTR - boxH * 0.5, w: boxW, h: boxH, label: "2" },
-            bl: { x: gxBL - boxW * 0.5, y: gyBL - boxH * 0.5, w: boxW, h: boxH, label: "3" },
-            br: { x: gxBR - boxW * 0.5, y: gyBR - boxH * 0.5, w: boxW, h: boxH, label: "4" }
+            bl: { x: gxBL - boxW * 0.5, y: gyBL - boxH * 0.5, w: boxW, h: boxH, label: has6 ? "5" : "3" },
+            br: { x: gxBR - boxW * 0.5, y: gyBR - boxH * 0.5, w: boxW, h: boxH, label: has6 ? "6" : "4" }
           };
+          if (has6) {
+            boxes.ml = { x: gxML - boxW * 0.5, y: gyML - boxH * 0.5, w: boxW, h: boxH, label: "3" };
+            boxes.mr = { x: gxMR - boxW * 0.5, y: gyMR - boxH * 0.5, w: boxW, h: boxH, label: "4" };
+          }
 
           // Project target guide boxes into video space to guide the detector directly
+          const toVidHint = b => ({ x: (b.x - ox) / scale, y: (b.y - oy) / scale, w: b.w / scale, h: b.h / scale });
           const videoHints = {
-            tl: { x: (boxes.tl.x - ox) / scale, y: (boxes.tl.y - oy) / scale, w: boxes.tl.w / scale, h: boxes.tl.h / scale },
-            tr: { x: (boxes.tr.x - ox) / scale, y: (boxes.tr.y - oy) / scale, w: boxes.tr.w / scale, h: boxes.tr.h / scale },
-            bl: { x: (boxes.bl.x - ox) / scale, y: (boxes.bl.y - oy) / scale, w: boxes.bl.w / scale, h: boxes.bl.h / scale },
-            br: { x: (boxes.br.x - ox) / scale, y: (boxes.br.y - oy) / scale, w: boxes.br.w / scale, h: boxes.br.h / scale }
+            tl: toVidHint(boxes.tl),
+            tr: toVidHint(boxes.tr),
+            bl: toVidHint(boxes.bl),
+            br: toVidHint(boxes.br)
           };
+          if (has6) {
+            videoHints.ml = toVidHint(boxes.ml);
+            videoHints.mr = toVidHint(boxes.mr);
+          }
 
           const res = detectFiducialCornersFromRGBA(rgba, rw, rh, videoHints);
 
           const { tl, tr, bl, br } = res.corners;
+          const ml = res.extra?.ml || null;
+          const mr = res.extra?.mr || null;
           const wt = Math.hypot(tr.x - tl.x, tr.y - tl.y);
           const wb = Math.hypot(br.x - bl.x, br.y - bl.y);
           const hl = Math.hypot(bl.x - tl.x, bl.y - tl.y);
@@ -2855,16 +2936,23 @@
           const validGeo = res.okCount === 4 && ar >= 1.10 && ar <= 1.85;
 
           const pTL = mapPt(tl), pTR = mapPt(tr), pBL = mapPt(bl), pBR = mapPt(br);
+          const pML = ml ? mapPt(ml) : null;
+          const pMR = mr ? mapPt(mr) : null;
 
-          // Generous hit tolerance window (+8px boundary padding)
-          const inBox = (pt, b) => pt.x >= b.x - 20 && pt.x <= b.x + b.w + 20 && pt.y >= b.y - 20 && pt.y <= b.y + b.h + 20;
+          // Hit tolerance window
+          const pad = has6 ? 12 : 20;
+          const inBox = (pt, b) => pt && b && pt.x >= b.x - pad && pt.x <= b.x + b.w + pad && pt.y >= b.y - pad && pt.y <= b.y + b.h + pad;
           const hitTL = validGeo && inBox(pTL, boxes.tl);
           const hitTR = validGeo && inBox(pTR, boxes.tr);
           const hitBL = validGeo && inBox(pBL, boxes.bl);
           const hitBR = validGeo && inBox(pBR, boxes.br);
-          const hitsMap = { tl: hitTL, tr: hitTR, bl: hitBL, br: hitBR };
-          const hitCount = [hitTL, hitTR, hitBL, hitBR].filter(Boolean).length;
-          const allInside = hitCount === 4;
+          const hitML = has6 ? (validGeo && inBox(pML, boxes.ml)) : true;
+          const hitMR = has6 ? (validGeo && inBox(pMR, boxes.mr)) : true;
+          const hitsMap = { tl: hitTL, tr: hitTR, ml: hitML, mr: hitMR, bl: hitBL, br: hitBR };
+          const anchorKeys = has6 ? ["tl", "tr", "ml", "mr", "bl", "br"] : ["tl", "tr", "bl", "br"];
+          const hitCount = anchorKeys.filter(k => hitsMap[k]).length;
+          const needCount = anchorKeys.length;
+          const allInside = hitCount === needCount;
 
           octx.save();
 
@@ -2901,7 +2989,7 @@
             octx.fillText(hc.guideLabel, nameBoxX + nameBoxW / 2, nameBoxY + 16);
           }
 
-          // 3. Viền nét đứt nhẹ bao quanh VÙNG CHẤM TRẮC NGHIỆM nối 4 góc đen chuẩn
+          // 3. Viền nét đứt nhẹ bao quanh VÙNG CHẤM TRẮC NGHIỆM nối 4 góc (và đường chia giữa ML-MR cho Mẫu 2)
           octx.strokeStyle = allInside ? "rgba(16,185,129,0.65)" : "rgba(255,255,255,0.22)";
           octx.lineWidth = 1.5;
           octx.setLineDash([6, 6]);
@@ -2911,11 +2999,15 @@
           octx.lineTo(gxBR, gyBR);
           octx.lineTo(gxBL, gyBL);
           octx.closePath();
+          if (has6) {
+            octx.moveTo(gxML, gyML);
+            octx.lineTo(gxMR, gyMR);
+          }
           octx.stroke();
           octx.setLineDash([]);
 
-          // 4. Draw 4 Expanded Alignment Target Boxes (Linh hoạt & bắt góc siêu nhạy)
-          for (const k of ["tl", "tr", "bl", "br"]) {
+          // 4. Draw Alignment Target Boxes (4 ô cho Mẫu 1, 6 ô neo cho Mẫu 2)
+          for (const k of anchorKeys) {
             const b = boxes[k];
             const ok = hitsMap[k];
             octx.fillStyle = ok ? "rgba(16, 185, 129, 0.24)" : "rgba(239, 68, 68, 0.09)";
@@ -2932,11 +3024,16 @@
               octx.lineWidth = ok ? 3.5 : 2.5;
               octx.strokeRect(b.x, b.y, b.w, b.h);
             }
-            // Tâm ngắm crosshair ở giữa mỗi ô đỏ
-            octx.strokeStyle = ok ? "rgba(16, 185, 129, 0.6)" : "rgba(239, 68, 68, 0.4)";
+            // Số thứ tự điểm neo (1..6) ở góc ô
+            octx.fillStyle = ok ? "#34d399" : "#fca5a5";
+            octx.font = "bold 10px Inter, sans-serif";
+            octx.textAlign = "left";
+            octx.fillText(b.label, b.x + 5, b.y + 12);
+            // Tâm ngắm crosshair ở giữa mỗi ô
+            octx.strokeStyle = ok ? "rgba(16, 185, 129, 0.65)" : "rgba(239, 68, 68, 0.45)";
             octx.lineWidth = 1.2;
             const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-            const arm = Math.min(12, b.w * 0.15);
+            const arm = Math.min(12, b.w * 0.16);
             octx.beginPath();
             octx.moveTo(cx - arm, cy); octx.lineTo(cx + arm, cy);
             octx.moveTo(cx, cy - arm); octx.lineTo(cx, cy + arm);
@@ -2949,14 +3046,23 @@
             octx.beginPath();
             octx.moveTo(pTL.x, pTL.y);
             octx.lineTo(pTR.x, pTR.y);
+            if (has6 && pMR) octx.lineTo(pMR.x, pMR.y);
             octx.lineTo(pBR.x, pBR.y);
             octx.lineTo(pBL.x, pBL.y);
+            if (has6 && pML) octx.lineTo(pML.x, pML.y);
             octx.closePath();
+            if (has6 && pML && pMR) {
+              octx.moveTo(pML.x, pML.y);
+              octx.lineTo(pMR.x, pMR.y);
+            }
             octx.stroke();
 
-            for (const [k, p] of [["tl", pTL], ["tr", pTR], ["bl", pBL], ["br", pBR]]) {
+            const drawPts = [["tl", pTL], ["tr", pTR], ["bl", pBL], ["br", pBR]];
+            if (has6 && pML) drawPts.push(["ml", pML]);
+            if (has6 && pMR) drawPts.push(["mr", pMR]);
+            for (const [k, p] of drawPts) {
               octx.beginPath();
-              octx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+              octx.arc(p.x, p.y, 7.5, 0, Math.PI * 2);
               octx.fillStyle = hitsMap[k] ? "#10b981" : "#fbbf24";
               octx.fill();
               octx.strokeStyle = "#ffffff";
@@ -2983,25 +3089,21 @@
               tl: { x: tl.x / rw, y: tl.y / rh },
               tr: { x: tr.x / rw, y: tr.y / rh },
               bl: { x: bl.x / rw, y: bl.y / rh },
-              br: { x: br.x / rw, y: br.y / rh }
+              br: { x: br.x / rw, y: br.y / rh },
+              ml: (has6 && ml) ? { x: ml.x / rw, y: ml.y / rh } : null,
+              mr: (has6 && mr) ? { x: mr.x / rw, y: mr.y / rh } : null
             };
             _lastValidLiveCornersTime = Date.now();
 
             const isLocked = _stableCornerHits >= 2;
             if (statusEl) {
               statusEl.textContent = isLocked
-                ? "✓ Đã đủ 4 góc! Đang chụp & lấy tên..."
-                : "✓ Đã lọt 4 góc — Giữ yên máy...";
+                ? `✓ Đã khớp đủ ${needCount}/${needCount} điểm neo! Đang chụp...`
+                : `✓ Đã lọt ${needCount}/${needCount} điểm neo — Giữ yên máy...`;
             }
             if (isLocked && appState.autoCaptureEnabled !== false) {
               appState.autoCaptureLocked = true;
-              const liveCornersNorm = {
-                tl: { x: tl.x / rw, y: tl.y / rh },
-                tr: { x: tr.x / rw, y: tr.y / rh },
-                bl: { x: bl.x / rw, y: bl.y / rh },
-                br: { x: br.x / rw, y: br.y / rh }
-              };
-              captureFromLiveCamera(liveCornersNorm);
+              captureFromLiveCamera(_lastValidLiveCornersNorm);
               return;
             }
           } else {
@@ -3009,8 +3111,8 @@
             _prevLiveCorners = null;
             if (statusEl) {
               statusEl.textContent = validGeo
-                ? `Đưa 4 góc đen vào 4 ô (${hitCount}/4 ô xanh)`
-                : "Đưa 4 góc đen vào 4 ô căn bên dưới";
+                ? `Đưa ${needCount} ô vuông đen lớn vào ${needCount} ô (${hitCount}/${needCount} xanh)`
+                : `Đưa ${needCount} ô vuông đen lớn vào ${needCount} ô ngắm`;
             }
           }
         }
@@ -3137,6 +3239,12 @@
           );
           if (okCount < 4 || drift > 0.04 * w) {
             appState.corners = liveScaled;
+            appState.extraAnchors = (liveCornersNorm.ml && liveCornersNorm.mr)
+              ? {
+                  ml: { x: liveCornersNorm.ml.x * w, y: liveCornersNorm.ml.y * h },
+                  mr: { x: liveCornersNorm.mr.x * w, y: liveCornersNorm.mr.y * h }
+                }
+              : null;
             runOMRGrading();
             okCount = 4;
           }

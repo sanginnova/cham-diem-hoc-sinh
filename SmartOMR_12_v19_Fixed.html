@@ -204,16 +204,30 @@
       <!-- Left Column: Camera / Image Canvas & Controls (7 cols) -->
       <div class="lg:col-span-7 flex flex-col gap-2 lg:gap-3">
 
-        <!-- Sheet Template Selector Bar -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 shrink-0">
-            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-            <span class="text-[11px] sm:text-xs font-semibold text-slate-300 whitespace-nowrap">Mẫu phiếu:</span>
+        <!-- Sheet Template & Answer Key Selector Bar -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl px-3 py-2 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 shrink-0 w-24">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span class="text-[11px] sm:text-xs font-semibold text-slate-300 whitespace-nowrap">Mẫu phiếu:</span>
+            </div>
+            <select id="selSheetTemplate" onchange="onSheetTemplateChange(this.value)" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 hover:border-amber-500/60 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-amber-300 focus:border-amber-400 focus:outline-none truncate">
+              <option value="v19">Mẫu 1: Phiếu GHK1 (v19 — Mã đề giữa)</option>
+              <option value="cdn1_phach">Mẫu 2: Phiếu Rọc Phách CĐN1 (6 điểm neo)</option>
+            </select>
           </div>
-          <select id="selSheetTemplate" onchange="onSheetTemplateChange(this.value)" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 hover:border-amber-500/60 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-amber-300 focus:border-amber-400 focus:outline-none truncate">
-            <option value="v19">Mẫu 1: Phiếu GHK1 (v19 — Mã đề giữa)</option>
-            <option value="cdn1_phach">Mẫu 2: Phiếu Rọc Phách CĐN1 (12B4 — Mã đề góc phải)</option>
-          </select>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 shrink-0 w-24">
+              <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+              <span class="text-[11px] sm:text-xs font-semibold text-slate-300 whitespace-nowrap">Đáp án:</span>
+            </div>
+            <select id="selAnswerKeyPreset" onchange="onAnswerKeyPresetChange(this.value)" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 hover:border-sky-500/60 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-sky-300 focus:border-sky-400 focus:outline-none truncate">
+              <option value="toan10_chk1">Toán 10 — Cuối HK1 (8 mã: 101–204)</option>
+              <option value="toan11_chk1">Toán 11 — Cuối HK1 (Nạp Excel / Tự chỉnh)</option>
+              <option value="toan12_chk1">Toán 12 — Cuối HK1 26-27 (8 mã: 101–204)</option>
+              <option value="toan12_ghk1">Toán 12 — Giữa HK1 (Mẫu 1 • 8 mã)</option>
+            </select>
+          </div>
         </div>
 
         <!-- Action Toolbar (Minimalist 1-row) -->
@@ -998,23 +1012,53 @@
       }
     };
 
-    function getDefaultKeysForTemplate(tplId) {
-      if (tplId === "toan10_chk1") return TOAN10_CHK1_EXAM_KEYS;
-      if (tplId === "cdn1_phach" || tplId === "toan12_chk1") return TOAN12_CHK1_EXAM_KEYS;
+    const TOAN11_CHK1_EXAM_KEYS = (() => {
+      const codes = ["101", "102", "103", "104", "201", "202", "203", "204"];
+      const obj = {};
+      codes.forEach(c => {
+        obj[c] = {
+          code: c,
+          name: `Mã đề ${c} (Toán 11 - Chưa nạp Excel)`,
+          p1: Array(12).fill("A"),
+          p2: { q13: ["Đ", "Đ", "S", "S"], q14: ["Đ", "Đ", "S", "S"] },
+          p3: { q15: "0", q16: "0", q17: "0", q18: "0" }
+        };
+      });
+      return obj;
+    })();
+
+    function normalizePresetId(id) {
+      if (id === "v19" || id === "toan12_ghk1") return "toan12_ghk1";
+      if (id === "cdn1_phach" || id === "toan12_chk1") return "toan12_chk1";
+      if (id === "toan10_chk1") return "toan10_chk1";
+      if (id === "toan11_chk1") return "toan11_chk1";
+      return "toan12_chk1";
+    }
+
+    function getDefaultKeysForTemplate(presetId) {
+      const pid = normalizePresetId(presetId);
+      if (pid === "toan10_chk1") return TOAN10_CHK1_EXAM_KEYS;
+      if (pid === "toan11_chk1") return TOAN11_CHK1_EXAM_KEYS;
+      if (pid === "toan12_chk1") return TOAN12_CHK1_EXAM_KEYS;
       return DEFAULT_EXAM_KEYS;
     }
 
-    function getKeysStorageKey(tplId) {
-      return `smartomr_exam_keys_v232_${tplId || "v19"}`;
+    function getKeysStorageKey(presetId) {
+      return `smartomr_exam_keys_v233_${normalizePresetId(presetId || appState.activeKeyPreset)}`;
     }
 
-    function loadKeysForTemplate(tplId, forceDefaults = false) {
-      const storageTarget = (tplId === "toan10_chk1" || tplId === "toan12_chk1") ? appState.activeTemplateId : tplId;
-      const defaults = getDefaultKeysForTemplate(tplId);
+    function loadKeysForTemplate(presetId, forceDefaults = false) {
+      const pid = normalizePresetId(presetId);
+      appState.activeKeyPreset = pid;
+      try { localStorage.setItem("smartomr_key_preset", pid); } catch (e) {}
+      const selKey = document.getElementById("selAnswerKeyPreset");
+      if (selKey && selKey.value !== pid) selKey.value = pid;
+
+      const defaults = getDefaultKeysForTemplate(pid);
       let loaded = JSON.parse(JSON.stringify(defaults));
       if (!forceDefaults) {
         try {
-          const saved = localStorage.getItem(getKeysStorageKey(storageTarget));
+          const saved = localStorage.getItem(getKeysStorageKey(pid));
           if (saved) {
             const parsed = JSON.parse(saved);
             if (parsed && typeof parsed === "object") {
@@ -1023,35 +1067,51 @@
           }
         } catch (e) {}
       } else {
-        try { localStorage.setItem(getKeysStorageKey(storageTarget), JSON.stringify(loaded)); } catch (e) {}
+        try { localStorage.setItem(getKeysStorageKey(pid), JSON.stringify(loaded)); } catch (e) {}
       }
       appState.examKeys = loaded;
-      // Thang điểm Phần II: CHK1 Toán 12 & Toán 10 dùng chia đều 0.25đ/ý; GHK1 v19 dùng chuẩn BGD
-      appState.part2Rule = (tplId === "v19") ? "bgd" : "equal";
+      // Thang điểm Phần II: CHK1 Toán 10/11/12 dùng chia đều 0.25đ/ý; GHK1 v19 dùng chuẩn BGD
+      appState.part2Rule = (pid === "toan12_ghk1") ? "bgd" : "equal";
       const radioRule = document.querySelector(`input[name="part2Rule"][value="${appState.part2Rule}"]`);
       if (radioRule) radioRule.checked = true;
       const subEl = document.getElementById("examKeySubtitle");
-      if (subEl) {
-        if (tplId === "toan10_chk1") {
-          subEl.textContent = "Đang dùng bộ đáp án chuẩn Toán 10 Cuối HK1 2025-2026 (8 mã: 101–104, 201–204 | P2: 0.25đ/ý).";
-        } else if (tplId === "cdn1_phach" || tplId === "toan12_chk1") {
-          subEl.textContent = "Đang dùng bộ đáp án chuẩn Toán 12 Cuối HK1 2026-2027 (8 mã: 101–104, 201–204 | P2: 0.25đ/ý).";
-        } else {
-          subEl.textContent = "Đang dùng bộ đáp án chuẩn Toán 12 Giữa HK1 (8 mã: 101–104, 201–204 | P2: 0.1/0.25/0.5/1.0).";
-        }
-      }
+      const metaEl = document.getElementById("resExamMeta");
+      const descMap = {
+        toan10_chk1: "Toán 10 Cuối HK1 2025-2026 (8 mã: 101–204 | P2: 0.25đ/ý)",
+        toan11_chk1: "Toán 11 Cuối HK1 (Vào tab Mã → Nạp từ Excel .xlsx để nạp đáp án Toán 11)",
+        toan12_chk1: "Toán 12 Cuối HK1 2026-2027 (8 mã: 101–204 | P2: 0.25đ/ý)",
+        toan12_ghk1: "Toán 12 Giữa HK1 (8 mã: 101–204 | P2: 0.1/0.25/0.5/1.0)"
+      };
+      if (subEl) subEl.textContent = `Đang dùng bộ đáp án: ${descMap[pid] || ""}`;
+      if (metaEl) metaEl.textContent = `${descMap[pid] || ""} • Trường CĐN1-BQP`;
+    }
+
+    function onAnswerKeyPresetChange(presetId) {
+      const pid = normalizePresetId(presetId);
+      loadKeysForTemplate(pid, false);
+      renderExamKeysTab();
+      recalculateScoresFromState();
+      const msgMap = {
+        toan10_chk1: "Đã chuyển sang đáp án Toán 10 Cuối HK1 (8 mã)!",
+        toan11_chk1: "Đã chọn Toán 11 — vào tab Mã bấm '📤 Nạp từ Excel' nếu chưa nạp đáp án!",
+        toan12_chk1: "Đã chuyển sang đáp án Toán 12 Cuối HK1 26–27 (8 mã)!",
+        toan12_ghk1: "Đã chuyển sang đáp án Toán 12 Giữa HK1 (8 mã)!"
+      };
+      showToast(msgMap[pid] || "Đã chuyển bộ đáp án!");
     }
 
     function loadPresetExamKeys(presetId) {
-      loadKeysForTemplate(presetId, true);
+      const pid = normalizePresetId(presetId);
+      loadKeysForTemplate(pid, true);
       renderExamKeysTab();
       recalculateScoresFromState();
       const msgMap = {
         toan12_chk1: "Đã nạp chuẩn 8 mã đề Toán 12 Cuối HK1 2026–2027 (101–104, 201–204)!",
+        toan11_chk1: "Đã tạo khung 8 mã đề Toán 11 — bấm '📤 Nạp từ Excel' để nạp đáp án!",
         toan10_chk1: "Đã nạp chuẩn 8 mã đề Toán 10 Cuối HK1 2025–2026 (101–104, 201–204)!",
-        v19: "Đã nạp chuẩn 8 mã đề Toán 12 Giữa HK1 (101–104, 201–204)!"
+        toan12_ghk1: "Đã nạp chuẩn 8 mã đề Toán 12 Giữa HK1 (101–104, 201–204)!"
       };
-      showToast(msgMap[presetId] || "Đã nạp bộ đáp án chuẩn!");
+      showToast(msgMap[pid] || "Đã nạp bộ đáp án chuẩn!");
     }
 
     function exportExamKeysExcelTemplate() {
@@ -1163,7 +1223,7 @@
 
           appState.examKeys = newKeys;
           appState.editingKeyCode = codeCols[0].code;
-          localStorage.setItem(getKeysStorageKey(appState.activeTemplateId), JSON.stringify(appState.examKeys));
+          localStorage.setItem(getKeysStorageKey(appState.activeKeyPreset), JSON.stringify(appState.examKeys));
           renderExamKeysTab();
           recalculateScoresFromState();
           showToast(`Đã nạp thành công ${codeCols.length} mã đề từ Excel (${codeCols.map(x => x.code).join(", ")})!`);
@@ -1283,7 +1343,7 @@
       return SHEET_TEMPLATES[appState.activeTemplateId] || SHEET_TEMPLATES.v19;
     }
 
-    function applySheetTemplate(templateId, reprocessCurrent = true) {
+    function applySheetTemplate(templateId, reprocessCurrent = true, preservePreset = false) {
       const tpl = SHEET_TEMPLATES[templateId] || SHEET_TEMPLATES.v19;
       appState.activeTemplateId = tpl.id;
       REF_CORNERS = tpl.corners;
@@ -1299,9 +1359,10 @@
       const liveBtn = document.getElementById("btnLiveTemplateToggle");
       if (liveBtn) liveBtn.textContent = tpl.shortLabel;
 
-      // Tự động nạp bộ đáp án chuẩn tương ứng với Mẫu phiếu (Toán 12 cho Mẫu 1, Toán 10 CHK1 cho Mẫu 2)
-      loadKeysForTemplate(tpl.id, false);
-      if (typeof renderExamKeysTab === "function") renderExamKeysTab();
+      if (!preservePreset) {
+        loadKeysForTemplate(tpl.id, false);
+        if (typeof renderExamKeysTab === "function") renderExamKeysTab();
+      }
 
       if (reprocessCurrent && currentSourceImage) {
         autoDetectFiducialCorners(true);
@@ -1329,6 +1390,7 @@
     let appState = {
       activeTab: "scanner",
       activeTemplateId: "v19",
+      activeKeyPreset: "toan12_ghk1",
       part2Rule: "bgd", // 'bgd' (0.1, 0.25, 0.5, 1.0) or 'equal' (0.25 each)
       contrastDelta: 12,
       sampleRadius: 3,
@@ -3704,7 +3766,7 @@
 
     function saveActiveExamKey() {
       try {
-        localStorage.setItem(getKeysStorageKey(appState.activeTemplateId), JSON.stringify(appState.examKeys));
+        localStorage.setItem(getKeysStorageKey(appState.activeKeyPreset), JSON.stringify(appState.examKeys));
       } catch (e) {}
       recalculateScoresFromState();
       broadcastSyncKeys();
@@ -4479,7 +4541,7 @@
       if (!msg || !msg.type) return;
       if (msg.type === "SYNC_KEYS" && msg.examKeys) {
         appState.examKeys = { ...DEFAULT_EXAM_KEYS, ...msg.examKeys };
-        try { localStorage.setItem(getKeysStorageKey(appState.activeTemplateId), JSON.stringify(appState.examKeys)); } catch (e) {}
+        try { localStorage.setItem(getKeysStorageKey(appState.activeKeyPreset), JSON.stringify(appState.examKeys)); } catch (e) {}
         if (typeof msg.classListText === "string" && msg.classListText.trim()) {
           const txt = document.getElementById("txtClassRosterList");
           if (txt) txt.value = msg.classListText;
@@ -4911,11 +4973,14 @@
     window.addEventListener("load", () => {
       // Restore template & its dedicated answer keys
       let initialTpl = "v19";
+      let initialPreset = null;
       try {
         const savedTpl = localStorage.getItem("smartomr_sheet_template");
         if (savedTpl && SHEET_TEMPLATES[savedTpl]) initialTpl = savedTpl;
+        const savedPreset = localStorage.getItem("smartomr_key_preset");
+        if (savedPreset) initialPreset = savedPreset;
       } catch (e) {}
-      loadKeysForTemplate(initialTpl, false);
+      loadKeysForTemplate(initialPreset || initialTpl, false);
 
       // Restore saved roster from localStorage if available
       let restoredRoster = false;
@@ -4940,7 +5005,7 @@
       try {
         const savedTpl = localStorage.getItem("smartomr_sheet_template");
         if (savedTpl && SHEET_TEMPLATES[savedTpl]) {
-          applySheetTemplate(savedTpl, false);
+          applySheetTemplate(savedTpl, false, !!initialPreset);
         }
       } catch (e) {}
       renderExamKeysTab();

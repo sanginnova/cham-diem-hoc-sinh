@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SmartOMR v23.5 — 3 Mẫu Phiếu (Toán 12 • 19 Neo &amp; Toán 10 • 44 Neo)</title>
+  <title>SmartOMR v23.6 — Cam Cận 15cm &amp; 44 Điểm Neo (3 Mẫu Phiếu)</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -93,7 +93,7 @@
         <div>
           <div class="flex items-center gap-1.5">
             <h1 class="text-sm sm:text-lg font-bold tracking-tight text-white">SmartOMR</h1>
-            <span class="px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">v23.5 • 44 Điểm Neo</span>
+            <span class="px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">v23.6 • Cam 15cm</span>
             <button id="btnSyncModal" onclick="openSyncModal()" class="px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 flex items-center gap-1 transition" title="Kết nối real-time giữa Điện thoại và Máy tính">
               <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
               <span id="syncStatusText">Kết nối PC/ĐT</span>
@@ -694,7 +694,7 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         <!-- OMR Calibration Parameters -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-          <h2 class="text-base font-bold text-white">Tinh Chỉnh Bộ Nhận Diện Quang Học (OMR Vision v23.5)</h2>
+          <h2 class="text-base font-bold text-white">Tinh Chỉnh Bộ Nhận Diện Quang Học (OMR Vision v23.6)</h2>
           <p class="text-xs text-slate-400">Động cơ Bắt dính thích ứng (Adaptive Multi-offset) & Lõi đậm 35% tự động khóa chính xác mọi nét chì HB/2B mờ, khử vết tẩy xóa và tự bù lệch tâm.</p>
 
           <div>
@@ -2695,8 +2695,12 @@
       const tpl = getActiveTemplate();
       const sx = w / REF_WIDTH;
       const sy = h / REF_HEIGHT;
-      const gRIn = Math.max(3, Math.round((tpl.markerInRef || 7.5) * sx));
-      const gROut = Math.max(8, Math.round((tpl.markerOutRef || 18.0) * sx));
+      const refSpanX = Math.max(200, (tpl.corners.tr.x - tpl.corners.tl.x));
+      const effSx = (hintBoxes && hintBoxes.tl && hintBoxes.tr)
+        ? Math.max(sx, ((hintBoxes.tr.x + hintBoxes.tr.w * 0.5) - (hintBoxes.tl.x + hintBoxes.tl.w * 0.5)) / refSpanX)
+        : sx;
+      const gRIn = Math.max(3, Math.round((tpl.markerInRef || 7.5) * effSx));
+      const gROut = Math.max(8, Math.round((tpl.markerOutRef || 18.0) * effSx));
       const gInArea = (2 * gRIn) * (2 * gRIn);
       const gOutArea = (2 * gROut) * (2 * gROut);
 
@@ -3447,26 +3451,29 @@
           const oy = (ch - rh * scale) / 2;
           const mapPt = p => ({ x: ox + p.x * scale, y: oy + p.y * scale });
 
-          // 4 Corner Alignment Target Boxes & Complete A4 Exam Sheet Guide
-          // Perfectly proportioned so holding phone to frame the A4 sheet fits all 4 corners and the name header
+          // Phóng khung ngắm cận cảnh (~15cm): Vùng chấm trắc nghiệm (4/6 neo lớn) chiếm ~84% chiều ngang / ~80% chiều cao khung hình
           const vidW = rw * scale, vidH = rh * scale;
-          const sheetAspect = 815.0 / 1135.0; // Physical ratio of standard A4 sheet (~0.71806)
-
-          // Frame A4 sheet comfortably inside the camera viewport (~80% width on portrait phone)
-          let sheetW = vidW * 0.80;
-          let sheetH = sheetW / sheetAspect;
-          if (sheetH > vidH * 0.82) {
-            sheetH = vidH * 0.82;
-            sheetW = sheetH * sheetAspect;
-          }
-
-          const sheetX = ox + (vidW - sheetW) / 2;
-          const sheetY = oy + Math.max(12, (vidH - sheetH) * 0.40);
-
-          // Chuẩn hóa tọa độ vật lý 4 (Mẫu 1) hoặc 6 (Mẫu 2) ô vuông đen lớn theo đúng Mẫu phiếu đang chọn
           const tpl = getActiveTemplate();
           const lgc = tpl.liveGuideCorners || tpl.corners;
           const has6 = !!tpl.extraAnchors;
+          const refBoxW = Math.max(200, ((lgc.tr.x - lgc.tl.x) + (lgc.br.x - lgc.bl.x)) * 0.5);
+          const refBoxH = Math.max(200, ((lgc.bl.y - lgc.tl.y) + (lgc.br.y - lgc.tr.y)) * 0.5);
+          const refBoxAspect = refBoxW / refBoxH;
+
+          let guideWTarget = vidW * 0.84;
+          let guideHTarget = guideWTarget / refBoxAspect;
+          if (guideHTarget > vidH * 0.80) {
+            guideHTarget = vidH * 0.80;
+            guideWTarget = guideHTarget * refBoxAspect;
+          }
+          const pxPerRefX = guideWTarget / refBoxW;
+          const pxPerRefY = guideHTarget / refBoxH;
+          const sheetW = 815.0 * pxPerRefX;
+          const sheetH = 1135.0 * pxPerRefY;
+          const refCenterX = (lgc.tl.x + lgc.tr.x + lgc.bl.x + lgc.br.x) * 0.25;
+          const refCenterY = (lgc.tl.y + lgc.tr.y + lgc.bl.y + lgc.br.y) * 0.25;
+          const sheetX = (ox + vidW * 0.5) - refCenterX * pxPerRefX;
+          const sheetY = (oy + vidH * 0.48) - refCenterY * pxPerRefY;
           const gxTL = sheetX + sheetW * (lgc.tl.x / 815.0);
           const gyTL = sheetY + sheetH * (lgc.tl.y / 1135.0);
           const gxTR = sheetX + sheetW * (lgc.tr.x / 815.0);
@@ -3543,16 +3550,11 @@
 
           octx.save();
 
-          // 1. Draw outer A4 sheet guide frame
-          octx.strokeStyle = "rgba(255, 255, 255, 0.24)";
-          octx.lineWidth = 1.2;
-          octx.setLineDash([8, 8]);
-          octx.strokeRect(sheetX, sheetY, sheetW, sheetH);
-          octx.setLineDash([]);
-          octx.fillStyle = "rgba(255, 255, 255, 0.55)";
-          octx.font = "bold 10px Inter, sans-serif";
+          // 1. Nhãn hướng dẫn khoảng cách cận cảnh ~15 cm ngay phía trên vùng chấm
+          octx.fillStyle = "rgba(255, 255, 255, 0.82)";
+          octx.font = "bold 11px Inter, sans-serif";
           octx.textAlign = "center";
-          octx.fillText("KHUNG BÀI THI A4 (ĐƯA VỪA VẶN BÀI THI VÀO ĐÂY)", sheetX + sheetW / 2, sheetY - 4);
+          octx.fillText("ĐỂ CAMERA CÁCH ~15 CM • KHỚP CÁC Ô VUÔNG ĐEN VÀO KHUNG", (gxTL + gxTR) / 2, Math.max(16, Math.min(gyTL, gyTR) - 22));
 
           // 2. Vùng khung chỉ định VÙNG HỌ TÊN / SỐ PHÁCH theo mẫu phiếu đang chọn
           const hc = tpl.headerCrop;

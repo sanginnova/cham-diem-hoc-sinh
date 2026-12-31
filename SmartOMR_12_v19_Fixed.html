@@ -214,7 +214,7 @@
             <select id="selSheetTemplate" onchange="onSheetTemplateChange(this.value)" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 hover:border-amber-500/60 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-amber-300 focus:border-amber-400 focus:outline-none truncate">
               <option value="v19">Mẫu 1: Phiếu GHK1 (v19 — Mã đề giữa)</option>
               <option value="cdn1_phach">Mẫu 2: Phiếu Toán 12 CHK1 (6 neo lớn + 15 neo nhỏ)</option>
-              <option value="toan10_phach">Mẫu 3: Phiếu Toán 10 CHK1 (4 neo lớn + 18 neo nhỏ)</option>
+              <option value="toan10_phach">Mẫu 3: Phiếu Toán 10 CHK1 (4 neo lớn + 40 neo nhỏ)</option>
             </select>
           </div>
           <div class="flex items-center justify-between gap-2">
@@ -1347,7 +1347,7 @@
       toan10_phach: {
         id: "toan10_phach",
         shortLabel: "Mẫu 3",
-        name: "Mẫu 3: Phiếu Toán 10 CHK1 (4 neo lớn + 18 neo nhỏ)",
+        name: "Mẫu 3: Phiếu Toán 10 CHK1 (4 neo lớn + 40 neo nhỏ)",
         corners: {
           tl: { x: 250.0, y: 75.0 },
           tr: { x: 770.0, y: 75.0 },
@@ -1360,13 +1360,17 @@
           bl: { x: 250.0, y: 840.0 },
           br: { x: 770.0, y: 840.0 }
         },
+        // 40 neo nhỏ: 12 neo nhỏ trên (P1: 2x6) + 16 neo nhỏ giữa (P2: 2x8) + 12 neo nhỏ dưới (P3: 2x6)
         smallAnchors: [
-          { x: 253.5, y: 197.7 }, { x: 459.2, y: 196.7 }, { x: 707.6, y: 199.7 },
-          { x: 253.5, y: 364.5 }, { x: 458.8, y: 365.4 }, { x: 708.6, y: 365.5 },
-          { x: 261.4, y: 422.2 }, { x: 455.0, y: 423.4 }, { x: 712.5, y: 423.0 },
-          { x: 262.5, y: 498.5 }, { x: 454.5, y: 499.5 }, { x: 712.5, y: 499.5 },
-          { x: 262.6, y: 581.6 }, { x: 510.5, y: 582.5 }, { x: 678.7, y: 583.5 },
-          { x: 261.5, y: 778.5 }, { x: 511.6, y: 779.0 }, { x: 677.8, y: 780.3 }
+          // 12 neo nhỏ trên (Phần I)
+          { x: 253.5, y: 197.7 }, { x: 374.9, y: 197.4 }, { x: 459.2, y: 196.7 }, { x: 542.5, y: 197.5 }, { x: 625.5, y: 198.9 }, { x: 707.6, y: 199.7 },
+          { x: 253.5, y: 364.5 }, { x: 375.5, y: 365.2 }, { x: 458.8, y: 365.4 }, { x: 542.5, y: 365.1 }, { x: 626.3, y: 365.4 }, { x: 708.6, y: 365.5 },
+          // 16 neo nhỏ giữa (Phần II)
+          { x: 261.4, y: 422.2 }, { x: 326.5, y: 423.0 }, { x: 390.4, y: 423.4 }, { x: 455.0, y: 423.4 }, { x: 518.5, y: 423.0 }, { x: 583.5, y: 422.8 }, { x: 648.5, y: 423.0 }, { x: 712.5, y: 423.0 },
+          { x: 262.5, y: 498.5 }, { x: 327.5, y: 499.1 }, { x: 390.5, y: 499.5 }, { x: 454.5, y: 499.5 }, { x: 518.3, y: 499.4 }, { x: 583.0, y: 499.4 }, { x: 648.5, y: 499.5 }, { x: 712.5, y: 499.5 },
+          // 12 neo nhỏ dưới (Phần III)
+          { x: 262.6, y: 581.6 }, { x: 346.4, y: 581.5 }, { x: 428.3, y: 582.1 }, { x: 510.5, y: 582.5 }, { x: 594.6, y: 582.7 }, { x: 678.7, y: 583.5 },
+          { x: 261.5, y: 778.5 }, { x: 345.6, y: 778.6 }, { x: 428.4, y: 778.5 }, { x: 511.6, y: 779.0 }, { x: 595.5, y: 779.5 }, { x: 677.8, y: 780.3 }
         ],
         markerInRef: 10.5,
         markerOutRef: 22.0,

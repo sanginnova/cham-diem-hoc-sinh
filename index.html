@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SmartOMR 12 v22.0 — Chấm Trắc Nghiệm Bắt Dính Siêu Nhạy Qua Camera</title>
+  <title>SmartOMR 12 v23.0 — Chấm Trắc Nghiệm Đa Mẫu Phiếu &amp; Bắt Dính Siêu Nhạy</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -203,6 +203,18 @@
       <!-- Left Column: Camera / Image Canvas & Controls (7 cols) -->
       <div class="lg:col-span-7 flex flex-col gap-2 lg:gap-3">
 
+        <!-- Sheet Template Selector Bar -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span class="text-[11px] sm:text-xs font-semibold text-slate-300 whitespace-nowrap">Mẫu phiếu:</span>
+          </div>
+          <select id="selSheetTemplate" onchange="onSheetTemplateChange(this.value)" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 hover:border-amber-500/60 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-amber-300 focus:border-amber-400 focus:outline-none truncate">
+            <option value="v19">Mẫu 1: Phiếu GHK1 (v19 — Mã đề giữa)</option>
+            <option value="cdn1_phach">Mẫu 2: Phiếu Rọc Phách CĐN1 (12B4 — Mã đề góc phải)</option>
+          </select>
+        </div>
+
         <!-- Action Toolbar (Minimalist 1-row) -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-2 flex items-center gap-1.5 sm:gap-2">
           <!-- Live Camera Button -->
@@ -246,7 +258,10 @@
                 <span id="liveCamDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
                 <span id="liveCamStatusText" class="text-xs font-semibold text-emerald-300 truncate max-w-[200px] sm:max-w-xs">Canh 4 góc đen Vùng Chấm</span>
               </div>
-              <div class="pointer-events-auto flex items-center gap-2">
+              <div class="pointer-events-auto flex items-center gap-1.5">
+                <button id="btnLiveTemplateToggle" onclick="cycleLiveSheetTemplate()" class="px-2.5 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-amber-400/50 text-amber-300 text-[11px] font-semibold shadow-lg active:scale-95 transition whitespace-nowrap">
+                  Mẫu 1
+                </button>
                 <button id="btnAutoCaptureToggle" onclick="toggleAutoCapture()" class="px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-emerald-500/40 text-emerald-300 text-xs font-semibold shadow-lg active:scale-95 transition">
                   Tự chụp: BẬT
                 </button>
@@ -846,20 +861,148 @@
       }
     };
 
-    // Reference coordinates on the 815x1135 full-margin standard sheet
-    // Outer 4 large black fiducial corners of VÙNG CHẤM TRẮC NGHIỆM:
+    // =========================================================================
+    // MULTI-TEMPLATE SHEET DEFINITIONS (815 x 1135 normalized A4 space)
+    // =========================================================================
     const REF_WIDTH = 815.0;
     const REF_HEIGHT = 1135.0;
-    const REF_CORNERS = {
-      tl: { x: 233.0, y: 299.0 },
-      tr: { x: 782.0, y: 294.0 },
-      bl: { x: 243.0, y: 1106.0 },
-      br: { x: 792.0, y: 1101.0 }
+
+    const SHEET_TEMPLATES = {
+      v19: {
+        id: "v19",
+        shortLabel: "Mẫu 1",
+        name: "Mẫu 1: Phiếu GHK1 (v19 — Mã đề giữa)",
+        corners: {
+          tl: { x: 233.0, y: 299.0 },
+          tr: { x: 782.0, y: 294.0 },
+          bl: { x: 243.0, y: 1106.0 },
+          br: { x: 792.0, y: 1101.0 }
+        },
+        liveGuideCorners: {
+          tl: { x: 238.0, y: 299.0 },
+          tr: { x: 778.0, y: 294.0 },
+          bl: { x: 244.0, y: 1106.0 },
+          br: { x: 788.0, y: 1101.0 }
+        },
+        markerInRef: 7.5,
+        markerOutRef: 18.0,
+        made: { cols: [375.0, 390.0, 405.0], y0: 441.0, dy: 15.0 },
+        p1: { col1X: 457.0, col1Y: 439.5, col2X: 541.0, col2Y: 438.5, dx: 15.5, dy: 15.1 },
+        p2: {
+          configs: [
+            { key: "q13", cols: [262.5, 278.0] },
+            { key: "q14", cols: [327.5, 343.0] }
+          ],
+          y0: 665.0,
+          dy: 15.5
+        },
+        p3: {
+          configs: [
+            { key: "q15", cols: [262.0, 277.5, 293.0, 308.5], boxRef: { x: 254, y: 742 } },
+            { key: "q16", cols: [347.0, 362.5, 378.0, 393.5], boxRef: { x: 340, y: 742 } },
+            { key: "q17", cols: [431.5, 447.0, 462.5, 478.0], boxRef: { x: 425, y: 742 } },
+            { key: "q18", cols: [517.5, 533.0, 548.5, 564.0], boxRef: { x: 511, y: 742 } }
+          ],
+          y0: 829.0,
+          dy: 15.2
+        },
+        headerCrop: {
+          x0: 35, x1: 780, y0: 65, y1: 185,
+          guideLabel: "VÙNG HỌ TÊN & LỚP (TỰ ĐỘNG LẤY TÊN)",
+          isPhach: false
+        }
+      },
+      cdn1_phach: {
+        id: "cdn1_phach",
+        shortLabel: "Mẫu 2",
+        name: "Mẫu 2: Phiếu Rọc Phách CĐN1 (12B4 — Mã đề góc phải)",
+        corners: {
+          tl: { x: 50.0, y: 65.0 },
+          tr: { x: 765.0, y: 65.0 },
+          bl: { x: 50.0, y: 1051.0 },
+          br: { x: 765.0, y: 1051.0 }
+        },
+        liveGuideCorners: {
+          tl: { x: 50.0, y: 65.0 },
+          tr: { x: 765.0, y: 65.0 },
+          bl: { x: 50.0, y: 1051.0 },
+          br: { x: 765.0, y: 1051.0 }
+        },
+        markerInRef: 8.5,
+        markerOutRef: 20.0,
+        made: { cols: [716.7, 731.9, 746.8], y0: 136.5, dy: 20.75 },
+        p1: { col1X: 106.6, col1Y: 426.5, col2X: 277.5, col2Y: 427.0, dx: 34.0, dy: 16.55 },
+        p2: {
+          configs: [
+            { key: "q13", cols: [108.25, 141.75] },
+            { key: "q14", cols: [176.75, 210.5] }
+          ],
+          y0: 664.75,
+          dy: 16.5
+        },
+        p3: {
+          configs: [
+            { key: "q15", cols: [105.3, 127.6, 150.8, 174.0], boxRef: { x: 95, y: 758 } },
+            { key: "q16", cols: [211.7, 234.9, 258.5, 281.9], boxRef: { x: 202, y: 758 } },
+            { key: "q17", cols: [320.5, 343.5, 366.7, 390.0], boxRef: { x: 310, y: 758 } },
+            { key: "q18", cols: [428.1, 452.0, 475.5, 498.7], boxRef: { x: 418, y: 758 } }
+          ],
+          y0: 810.25,
+          dy: 16.81
+        },
+        headerCrop: {
+          x0: 335, x1: 565, y0: 78, y1: 185,
+          guideLabel: "VÙNG SỐ PHÁCH (TỰ ĐỘNG ĐỌC PHÁCH)",
+          isPhach: true
+        }
+      }
     };
+
+    let REF_CORNERS = SHEET_TEMPLATES.v19.corners;
+
+    function getActiveTemplate() {
+      return SHEET_TEMPLATES[appState.activeTemplateId] || SHEET_TEMPLATES.v19;
+    }
+
+    function applySheetTemplate(templateId, reprocessCurrent = true) {
+      const tpl = SHEET_TEMPLATES[templateId] || SHEET_TEMPLATES.v19;
+      appState.activeTemplateId = tpl.id;
+      REF_CORNERS = tpl.corners;
+      _cachedHomographyKey = "";
+      _cachedHomography = null;
+      try { localStorage.setItem("smartomr_sheet_template", tpl.id); } catch (e) {}
+
+      const sel = document.getElementById("selSheetTemplate");
+      if (sel && sel.value !== tpl.id) sel.value = tpl.id;
+      const liveBtn = document.getElementById("btnLiveTemplateToggle");
+      if (liveBtn) liveBtn.textContent = tpl.shortLabel;
+
+      if (reprocessCurrent && currentSourceImage) {
+        autoDetectFiducialCorners(true);
+      }
+    }
+
+    function onSheetTemplateChange(templateId) {
+      applySheetTemplate(templateId, true);
+      const tpl = getActiveTemplate();
+      showToast(`Đã chuyển sang ${tpl.name}`);
+    }
+
+    function cycleLiveSheetTemplate() {
+      const keys = Object.keys(SHEET_TEMPLATES);
+      const idx = keys.indexOf(appState.activeTemplateId || "v19");
+      const nextKey = keys[(idx + 1) % keys.length];
+      applySheetTemplate(nextKey, false);
+      _prevLiveCorners = null;
+      _stableCornerHits = 0;
+      const tpl = getActiveTemplate();
+      showToast(`Camera: ${tpl.name}`);
+    }
 
     // State object
     let appState = {
       activeTab: "scanner",
+      activeTemplateId: "v19",
       part2Rule: "bgd", // 'bgd' (0.1, 0.25, 0.5, 1.0) or 'equal' (0.25 each)
       contrastDelta: 12,
       sampleRadius: 3,
@@ -973,10 +1116,11 @@
           };
         }
       }
-      const dx = rx - 233.0;
-      const dy = ry - 299.0;
-      const u = (807.0 * dx - 10.0 * dy) / 443093.0;
-      const v = (5.0 * dx + 549.0 * dy) / 443093.0;
+      const rc = getActiveTemplate().corners;
+      const wRef = Math.max(1, rc.tr.x - rc.tl.x);
+      const hRef = Math.max(1, rc.bl.y - rc.tl.y);
+      const u = (rx - rc.tl.x) / wRef;
+      const v = (ry - rc.tl.y) / hRef;
       return {
         x: (1 - u) * (1 - v) * c.tl.x + u * (1 - v) * c.tr.x + (1 - u) * v * c.bl.x + u * v * c.br.x,
         y: (1 - u) * (1 - v) * c.tl.y + u * (1 - v) * c.tr.y + (1 - u) * v * c.bl.y + u * v * c.br.y
@@ -1074,16 +1218,17 @@
       const imgData = offscreenCtx.getImageData(0, 0, w, h);
 
       const deltaThresh = appState.contrastDelta;
+      const tpl = getActiveTemplate();
 
-      // 1. Read Mã đề (3 columns at x=[375, 390, 405], 10 rows y = 441 + r*15)
-      const madeCols = [375.0, 390.0, 405.0];
+      // 1. Read Mã đề (3 columns x 10 rows)
+      const madeCols = tpl.made.cols;
       let detectedCode = "";
       let shadedColsCount = 0;
       const madeThreshold = Math.max(7.0, deltaThresh * 0.75);
       for (let c = 0; c < 3; c++) {
         const vals = [];
         for (let r = 0; r < 10; r++) {
-          vals.push(sampleBubbleAtRef(imgData, w, h, madeCols[c], 441.0 + r * 15.0));
+          vals.push(sampleBubbleAtRef(imgData, w, h, madeCols[c], tpl.made.y0 + r * tpl.made.dy));
         }
         const sorted = [...vals].sort((a, b) => a - b);
         const med = sorted[5];
@@ -1105,11 +1250,11 @@
       const p1Threshold = Math.max(7.0, deltaThresh * 0.75);
       for (let q = 0; q < 12; q++) {
         const isCol2 = q >= 10;
-        const baseX = isCol2 ? 541.0 : 457.0;
-        const baseY = isCol2 ? 438.5 + (q - 10) * 15.1 : 439.5 + q * 15.1;
+        const baseX = isCol2 ? tpl.p1.col2X : tpl.p1.col1X;
+        const baseY = isCol2 ? tpl.p1.col2Y + (q - 10) * tpl.p1.dy : tpl.p1.col1Y + q * tpl.p1.dy;
         const vals = [];
         for (let c = 0; c < 4; c++) {
-          vals.push(sampleBubbleAtRef(imgData, w, h, baseX + c * 15.5, baseY));
+          vals.push(sampleBubbleAtRef(imgData, w, h, baseX + c * tpl.p1.dx, baseY));
         }
         const maxVal = Math.max(...vals); // unshaded baseline
         const minVal = Math.min(...vals); // darkest candidate
@@ -1130,16 +1275,13 @@
       appState.currentScan.p1Answers = p1Ans;
       appState.currentScan.p1Multi = p1Multi;
 
-      // 3. Read Phần II (Câu 13 at x=[262.5, 278.0], Câu 14 at x=[327.5, 343.0])
-      const p2Configs = [
-        { key: "q13", cols: [262.5, 278.0] },
-        { key: "q14", cols: [327.5, 343.0] }
-      ];
+      // 3. Read Phần II (Câu 13 & Câu 14)
+      const p2Configs = tpl.p2.configs;
       const p2Threshold = Math.max(6.0, deltaThresh * 0.65);
       p2Configs.forEach(cfg => {
         const subAns = [];
         for (let r = 0; r < 4; r++) {
-          const cy = 665.0 + r * 15.5;
+          const cy = tpl.p2.y0 + r * tpl.p2.dy;
           const vD = sampleBubbleAtRef(imgData, w, h, cfg.cols[0], cy);
           const vS = sampleBubbleAtRef(imgData, w, h, cfg.cols[1], cy);
           const diff = Math.abs(vD - vS);
@@ -1153,14 +1295,9 @@
       });
 
       // 4. Read Phần III (Câu 15..18, 4 columns x 12 rows)
-      const p3Configs = [
-        { key: "q15", cols: [262.0, 277.5, 293.0, 308.5] },
-        { key: "q16", cols: [347.0, 362.5, 378.0, 393.5] },
-        { key: "q17", cols: [431.5, 447.0, 462.5, 478.0] },
-        { key: "q18", cols: [517.5, 533.0, 548.5, 564.0] }
-      ];
+      const p3Configs = tpl.p3.configs;
       const rowLabels = ["-", ",", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
-      const p3Thresh = Math.max(30.0, deltaThresh * 2.2);
+      const p3Thresh = Math.max(24.0, deltaThresh * 1.9);
       p3Configs.forEach(cfg => {
         let numStr = "";
         for (let c = 0; c < 4; c++) {
@@ -1169,7 +1306,7 @@
           for (let r = 0; r < 12; r++) {
             if (r === 0 && c !== 0) { vals.push(999.0); continue; }
             if (r === 1 && c !== 1 && c !== 2) { vals.push(999.0); continue; }
-            vals.push(sampleBubbleAtRef(imgData, w, h, cx, 829.0 + r * 15.2));
+            vals.push(sampleBubbleAtRef(imgData, w, h, cx, tpl.p3.y0 + r * tpl.p3.dy));
           }
           const valid = vals.filter(v => v < 500).sort((a, b) => a - b);
           const med = valid[Math.floor(valid.length / 2)];
@@ -1536,14 +1673,15 @@
 
       if (showOverlay) {
         const opts = ["A", "B", "C", "D"];
+        const tpl = getActiveTemplate();
 
         // 1. Highlight Mã đề bubbles
         if (code !== "Chưa tô") {
-          const madeCols = [375.0, 390.0, 405.0];
+          const madeCols = tpl.made.cols;
           for (let c = 0; c < 3; c++) {
             const d = parseInt(code[c] || "0", 10);
             if (!isNaN(d)) {
-              const pt = refToImagePoint(madeCols[c], 441.0 + d * 15.0);
+              const pt = refToImagePoint(madeCols[c], tpl.made.y0 + d * tpl.made.dy);
               ctx.beginPath();
               ctx.arc(pt.x, pt.y, 7.2 * scale, 0, Math.PI * 2);
               ctx.strokeStyle = "#38bdf8";
@@ -1556,8 +1694,8 @@
         // 2. Draw Part I overlays
         for (let q = 0; q < 12; q++) {
           const isCol2 = q >= 10;
-          const baseX = isCol2 ? 541.0 : 457.0;
-          const baseY = isCol2 ? 438.5 + (q - 10) * 15.1 : 439.5 + q * 15.1;
+          const baseX = isCol2 ? tpl.p1.col2X : tpl.p1.col1X;
+          const baseY = isCol2 ? tpl.p1.col2Y + (q - 10) * tpl.p1.dy : tpl.p1.col1Y + q * tpl.p1.dy;
           const stAns = scan.p1Answers[q];
           const corAns = keyObj.p1[q];
           const corIdx = opts.indexOf(corAns);
@@ -1565,7 +1703,7 @@
 
           // Draw student mark fill (green if right, amber/orange if wrong)
           if (stIdx >= 0) {
-            const ptSt = refToImagePoint(baseX + stIdx * 15.5, baseY);
+            const ptSt = refToImagePoint(baseX + stIdx * tpl.p1.dx, baseY);
             ctx.beginPath();
             ctx.arc(ptSt.x, ptSt.y, 6.2 * scale, 0, Math.PI * 2);
             ctx.fillStyle = stIdx === corIdx ? "rgba(34, 197, 94, 0.42)" : "rgba(245, 158, 11, 0.55)";
@@ -1574,7 +1712,7 @@
 
           // Draw red circle around the official answer key (matching the user's sample style)
           if (corIdx >= 0) {
-            const ptCor = refToImagePoint(baseX + corIdx * 15.5, baseY);
+            const ptCor = refToImagePoint(baseX + corIdx * tpl.p1.dx, baseY);
             ctx.beginPath();
             ctx.arc(ptCor.x, ptCor.y, 7.5 * scale, 0, Math.PI * 2);
             ctx.strokeStyle = "#ef4444";
@@ -1584,13 +1722,10 @@
         }
 
         // 3. Draw Part II overlays (Câu 13 & Câu 14)
-        const p2Configs = [
-          { key: "q13", cols: [262.5, 278.0] },
-          { key: "q14", cols: [327.5, 343.0] }
-        ];
+        const p2Configs = tpl.p2.configs;
         p2Configs.forEach(cfg => {
           for (let r = 0; r < 4; r++) {
-            const cy = 665.0 + r * 15.5;
+            const cy = tpl.p2.y0 + r * tpl.p2.dy;
             const st = scan.p2Answers[cfg.key][r];
             const cor = keyObj.p2[cfg.key][r];
             const stCol = st === "Đ" ? 0 : (st === "S" ? 1 : -1);
@@ -1614,12 +1749,7 @@
         });
 
         // 4. Draw Part III callout boxes ("ĐA: 2", "ĐA: 1", ...) & answer circles
-        const p3Configs = [
-          { key: "q15", cols: [262.0, 277.5, 293.0, 308.5], boxRef: { x: 254, y: 742 } },
-          { key: "q16", cols: [347.0, 362.5, 378.0, 393.5], boxRef: { x: 340, y: 742 } },
-          { key: "q17", cols: [431.5, 447.0, 462.5, 478.0], boxRef: { x: 425, y: 742 } },
-          { key: "q18", cols: [517.5, 533.0, 548.5, 564.0], boxRef: { x: 511, y: 742 } }
-        ];
+        const p3Configs = tpl.p3.configs;
         const rowLabels = ["-", ",", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
         p3Configs.forEach(cfg => {
@@ -1644,7 +1774,7 @@
               const ch = stStr[c];
               const rIdx = rowLabels.indexOf(ch);
               if (rIdx >= 0) {
-                const pt = refToImagePoint(cfg.cols[c], 829.0 + rIdx * 15.2);
+                const pt = refToImagePoint(cfg.cols[c], tpl.p3.y0 + rIdx * tpl.p3.dy);
                 ctx.beginPath();
                 ctx.arc(pt.x, pt.y, 6.2 * scale, 0, Math.PI * 2);
                 ctx.fillStyle = isOk ? "rgba(34, 197, 94, 0.45)" : "rgba(245, 158, 11, 0.55)";
@@ -1658,7 +1788,7 @@
             const ch = corStr[c] === "." ? "," : corStr[c];
             const rIdx = rowLabels.indexOf(ch);
             if (rIdx >= 0) {
-              const pt = refToImagePoint(cfg.cols[c], 829.0 + rIdx * 15.2);
+              const pt = refToImagePoint(cfg.cols[c], tpl.p3.y0 + rIdx * tpl.p3.dy);
               ctx.beginPath();
               ctx.arc(pt.x, pt.y, 6.2 * scale, 0, Math.PI * 2);
               ctx.fillStyle = isOk ? "rgba(34, 197, 94, 0.38)" : "rgba(239, 68, 68, 0.35)";
@@ -1932,14 +2062,15 @@
         return sum / ((ax1 - ax0) * (ay1 - ay0));
       }
 
+      const tpl = getActiveTemplate();
       const sx = w / REF_WIDTH;
       const sy = h / REF_HEIGHT;
-      const gRIn = Math.max(3, Math.round(7.5 * sx));
-      const gROut = Math.max(8, Math.round(18.0 * sx));
+      const gRIn = Math.max(3, Math.round((tpl.markerInRef || 7.5) * sx));
+      const gROut = Math.max(8, Math.round((tpl.markerOutRef || 18.0) * sx));
       const gInArea = (2 * gRIn) * (2 * gRIn);
       const gOutArea = (2 * gROut) * (2 * gROut);
 
-      const localSnapCorner = (px, py, rad = Math.round(0.08 * w)) => {
+      const localSnapCorner = (px, py, rad = Math.round(0.12 * w)) => {
         let bSc = -1e9, bX = Math.round(px), bY = Math.round(py);
         const y0 = Math.max(gROut + 1, Math.round(py - rad));
         const y1 = Math.min(h - gROut - 1, Math.round(py + rad));
@@ -2105,11 +2236,58 @@
         if (isGeometryValid && [sTL.ok, sTR.ok, sBL.ok, sBR.ok].filter(Boolean).length >= 3) {
           tlOut = sTL; trOut = sTR; blOut = sBL; brOut = sBR;
         } else {
-          // Fallback safely to reference corners without distorting
-          tlOut = { x: refTL.x, y: refTL.y, ok: sTL.ok };
-          trOut = { x: refTR.x, y: refTR.y, ok: sTR.ok };
-          blOut = { x: refBL.x, y: refBL.y, ok: sBL.ok };
-          brOut = { x: refBR.x, y: refBR.y, ok: sBR.ok };
+          // Tier 2: Global Quadrant Extremal Search (bắt dính 4 góc kể cả khi chụp cận cảnh hoặc nghiêng)
+          const cands = [];
+          const step = Math.max(3, Math.round(w / 180));
+          for (let y = gROut + 2; y <= h - gROut - 2; y += step) {
+            for (let x = gROut + 2; x <= w - gROut - 2; x += step) {
+              const inn = boxMean(x - gRIn, y - gRIn, x + gRIn, y + gRIn);
+              if (inn > 140) continue;
+              const outA = boxMean(x - gROut, y - gROut, x + gROut, y + gROut);
+              const contrast = (outA * gOutArea - inn * gInArea) / (gOutArea - gInArea) - inn;
+              if (contrast >= 28) cands.push({ x, y, sc: contrast });
+            }
+          }
+          const pickExtremal = (arr, scoreFn) => {
+            if (!arr.length) return null;
+            let best = arr[0], bestVal = scoreFn(arr[0]);
+            for (let i = 1; i < arr.length; i++) {
+              const v = scoreFn(arr[i]);
+              if (v < bestVal) { bestVal = v; best = arr[i]; }
+            }
+            const sn = localSnapCorner(best.x, best.y, Math.max(12, Math.round(0.03 * w)));
+            return sn.ok ? sn : { x: best.x, y: best.y, ok: true, sc: best.sc };
+          };
+          let qTL = pickExtremal(cands.filter(p => p.x < 0.48 * w && p.y < 0.45 * h), p => p.x + p.y);
+          let qTR = pickExtremal(cands.filter(p => p.x > 0.52 * w && p.y < 0.45 * h), p => -p.x + p.y);
+          let qBL = pickExtremal(cands.filter(p => p.x < 0.48 * w && p.y > 0.55 * h), p => p.x - p.y);
+          let qBR = pickExtremal(cands.filter(p => p.x > 0.52 * w && p.y > 0.55 * h), p => -p.x - p.y);
+          const qCount = [qTL, qTR, qBL, qBR].filter(Boolean).length;
+          if (qCount === 3) {
+            if (!qTL) qTL = { x: qTR.x + qBL.x - qBR.x, y: qTR.y + qBL.y - qBR.y, ok: true };
+            if (!qTR) qTR = { x: qTL.x + qBR.x - qBL.x, y: qTL.y + qBR.y - qBL.y, ok: true };
+            if (!qBL) qBL = { x: qTL.x + qBR.x - qTR.x, y: qTL.y + qBR.y - qTR.y, ok: true };
+            if (!qBR) qBR = { x: qTR.x + qBL.x - qTL.x, y: qTR.y + qBL.y - qTL.y, ok: true };
+          }
+          if (qTL && qTR && qBL && qBR) {
+            const gwt = Math.hypot(qTR.x - qTL.x, qTR.y - qTL.y);
+            const gwb = Math.hypot(qBR.x - qBL.x, qBR.y - qBL.y);
+            const ghl = Math.hypot(qBL.x - qTL.x, qBL.y - qTL.y);
+            const ghr = Math.hypot(qBR.x - qTR.x, qBR.y - qTR.y);
+            const gwAvg = (gwt + gwb) / 2;
+            const ghAvg = (ghl + ghr) / 2;
+            const gar = gwAvg > 0 ? ghAvg / gwAvg : 0;
+            if (gwAvg >= 0.35 * w && ghAvg >= 0.40 * h && gar >= 1.05 && gar <= 1.90) {
+              tlOut = qTL; trOut = qTR; blOut = qBL; brOut = qBR;
+            }
+          }
+          if (!tlOut || !trOut || !blOut || !brOut) {
+            // Fallback safely to reference corners without distorting
+            tlOut = { x: refTL.x, y: refTL.y, ok: sTL.ok };
+            trOut = { x: refTR.x, y: refTR.y, ok: sTR.ok };
+            blOut = { x: refBL.x, y: refBL.y, ok: sBL.ok };
+            brOut = { x: refBR.x, y: refBR.y, ok: sBR.ok };
+          }
         }
       }
 
@@ -2482,16 +2660,17 @@
           const sheetX = ox + (vidW - sheetW) / 2;
           const sheetY = oy + Math.max(12, (vidH - sheetH) * 0.40);
 
-          // Chuẩn hóa tọa độ vật lý 4 ô vuông đen góc của VÙNG CHẤM TRẮC NGHIỆM trên khổ A4 chuẩn
-          // Khớp 100% với REF_CORNERS: TL=(233, 299), TR=(782, 294), BL=(243, 1106), BR=(792, 1101)
-          const gxTL = sheetX + sheetW * (238.0 / 815.0);
-          const gyTL = sheetY + sheetH * (299.0 / 1135.0);
-          const gxTR = sheetX + sheetW * (778.0 / 815.0);
-          const gyTR = sheetY + sheetH * (294.0 / 1135.0);
-          const gxBL = sheetX + sheetW * (244.0 / 815.0);
-          const gyBL = sheetY + sheetH * (1106.0 / 1135.0);
-          const gxBR = sheetX + sheetW * (788.0 / 815.0);
-          const gyBR = sheetY + sheetH * (1101.0 / 1135.0);
+          // Chuẩn hóa tọa độ vật lý 4 ô vuông đen góc theo đúng Mẫu phiếu đang chọn
+          const tpl = getActiveTemplate();
+          const lgc = tpl.liveGuideCorners || tpl.corners;
+          const gxTL = sheetX + sheetW * (lgc.tl.x / 815.0);
+          const gyTL = sheetY + sheetH * (lgc.tl.y / 1135.0);
+          const gxTR = sheetX + sheetW * (lgc.tr.x / 815.0);
+          const gyTR = sheetY + sheetH * (lgc.tr.y / 1135.0);
+          const gxBL = sheetX + sheetW * (lgc.bl.x / 815.0);
+          const gyBL = sheetY + sheetH * (lgc.bl.y / 1135.0);
+          const gxBR = sheetX + sheetW * (lgc.br.x / 815.0);
+          const gyBR = sheetY + sheetH * (lgc.br.y / 1135.0);
 
           const guideW = ((gxTR - gxTL) + (gxBR - gxBL)) / 2;
           const guideH = ((gyBL - gyTL) + (gyBR - gyTR)) / 2;
@@ -2549,11 +2728,12 @@
           octx.textAlign = "center";
           octx.fillText("KHUNG BÀI THI A4 (ĐƯA VỪA VẶN BÀI THI VÀO ĐÂY)", sheetX + sheetW / 2, sheetY - 4);
 
-          // 2. Vùng khung chỉ định VÙNG HỌ TÊN & LỚP (khớp chính xác dòng 2 Họ tên và dòng 4 Lớp)
-          const nameBoxX = sheetX + sheetW * (35.0 / 815.0);
-          const nameBoxY = sheetY + sheetH * (60.0 / 1135.0);
-          const nameBoxW = sheetW * (745.0 / 815.0);
-          const nameBoxH = sheetH * (125.0 / 1135.0);
+          // 2. Vùng khung chỉ định VÙNG HỌ TÊN / SỐ PHÁCH theo mẫu phiếu đang chọn
+          const hc = tpl.headerCrop;
+          const nameBoxX = sheetX + sheetW * (hc.x0 / 815.0);
+          const nameBoxY = sheetY + sheetH * (hc.y0 / 1135.0);
+          const nameBoxW = sheetW * ((hc.x1 - hc.x0) / 815.0);
+          const nameBoxH = sheetH * ((hc.y1 - hc.y0) / 1135.0);
 
           if (nameBoxH > 20) {
             octx.strokeStyle = "rgba(56, 189, 248, 0.65)";
@@ -2567,7 +2747,7 @@
             octx.fillStyle = "rgba(186, 230, 253, 0.95)";
             octx.font = "bold 11px Inter, sans-serif";
             octx.textAlign = "center";
-            octx.fillText("VÙNG HỌ TÊN & LỚP (TỰ ĐỘNG LẤY TÊN)", sheetX + sheetW / 2, nameBoxY + 16);
+            octx.fillText(hc.guideLabel, nameBoxX + nameBoxW / 2, nameBoxY + 16);
           }
 
           // 3. Viền nét đứt nhẹ bao quanh VÙNG CHẤM TRẮC NGHIỆM nối 4 góc đen chuẩn
@@ -4090,10 +4270,11 @@
       offscreenCtx.drawImage(currentSourceImage, 0, 0, srcW, srcH);
       const srcData = offscreenCtx.getImageData(0, 0, srcW, srcH).data;
 
-      // Cắt chuẩn xác hàng "2. Họ và tên thí sinh: ..." và "4. Lớp: ..."
-      // Tuyệt đối không ăn lên tiêu đề trường và không ăn xuống bảng phách / mã đề (y: 65 -> 185)
-      const refX0 = 35, refX1 = 780, refY0 = 65, refY1 = 185;
-      const outW = 745, outH = 120;
+      // Cắt chuẩn xác vùng Họ tên (Mẫu 1) hoặc Số phách (Mẫu 2) theo template đang chọn
+      const hc = getActiveTemplate().headerCrop;
+      const refX0 = hc.x0, refX1 = hc.x1, refY0 = hc.y0, refY1 = hc.y1;
+      const outW = Math.max(240, Math.round((refX1 - refX0) * (hc.isPhach ? 2 : 1)));
+      const outH = Math.max(100, Math.round((refY1 - refY0) * (hc.isPhach ? 2 : 1)));
       const outCanvas = document.createElement("canvas");
       outCanvas.width = outW;
       outCanvas.height = outH;
@@ -4181,7 +4362,10 @@
         try {
           const b64 = cropUrl.split(",")[1];
           const rosterHint = getClassRosterNames().slice(0, 80).join(", ");
-          const promptText = `Trong ảnh là phần thông tin đầu bài thi gồm dòng '2. Họ và tên thí sinh' và '4. Lớp'. Hãy đọc chính xác Họ tên học sinh (chữ viết tay tiếng Việt) và Lớp. Tuyệt đối KHÔNG đọc dòng 'Hội đồng thi' hay chữ in 'Số phách'. Danh sách lớp tham khảo: [${rosterHint}]. Trả về duy nhất JSON hợp lệ: {"name": "...", "className": "..."}`;
+          const isPhachTpl = !!getActiveTemplate().headerCrop?.isPhach;
+          const promptText = isPhachTpl
+            ? `Trong ảnh là ô 'Số phách' trên phiếu trả lời trắc nghiệm (ví dụ T12.02.01). Hãy đọc chính xác mã Số phách viết tay (mực đỏ hoặc mực xanh) và trả về vào trường "name", để trống "className". Trả về duy nhất JSON hợp lệ: {"name": "...", "className": ""}`
+            : `Trong ảnh là phần thông tin đầu bài thi gồm dòng '2. Họ và tên thí sinh' và '4. Lớp'. Hãy đọc chính xác Họ tên học sinh (chữ viết tay tiếng Việt) và Lớp. Tuyệt đối KHÔNG đọc dòng 'Hội đồng thi' hay chữ in 'Số phách'. Danh sách lớp tham khảo: [${rosterHint}]. Trả về duy nhất JSON hợp lệ: {"name": "...", "className": "..."}`;
           const { parsed, modelUsed } = await callGeminiVisionContent(geminiKey, b64, promptText);
           applyDetectedName(parsed.name || "", parsed.className || "", `Gemini AI (${modelUsed})`);
           return;
@@ -4290,6 +4474,12 @@
 
       initCanvasDragEvents();
       loadNameRecognitionSettings();
+      try {
+        const savedTpl = localStorage.getItem("smartomr_sheet_template");
+        if (savedTpl && SHEET_TEMPLATES[savedTpl]) {
+          applySheetTemplate(savedTpl, false);
+        }
+      } catch (e) {}
       renderExamKeysTab();
       renderRosterTable();
 

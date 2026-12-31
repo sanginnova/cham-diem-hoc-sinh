@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SmartOMR v23.2 — 6 Điểm Neo &amp; Đáp Án Toán 10/11/12</title>
+  <title>SmartOMR v23.3 — 19 Điểm Neo (6 Lớn + 15 Nhỏ) &amp; Đáp Án 10/11/12</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -93,7 +93,7 @@
         <div>
           <div class="flex items-center gap-1.5">
             <h1 class="text-sm sm:text-lg font-bold tracking-tight text-white">SmartOMR</h1>
-            <span class="px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">v23.2 • 6 Neo &amp; 10/11/12</span>
+            <span class="px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">v23.3 • 19 Điểm Neo</span>
             <button id="btnSyncModal" onclick="openSyncModal()" class="px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 flex items-center gap-1 transition" title="Kết nối real-time giữa Điện thoại và Máy tính">
               <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
               <span id="syncStatusText">Kết nối PC/ĐT</span>
@@ -693,7 +693,7 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         <!-- OMR Calibration Parameters -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-          <h2 class="text-base font-bold text-white">Tinh Chỉnh Bộ Nhận Diện Quang Học (OMR Vision v23.2)</h2>
+          <h2 class="text-base font-bold text-white">Tinh Chỉnh Bộ Nhận Diện Quang Học (OMR Vision v23.3)</h2>
           <p class="text-xs text-slate-400">Động cơ Bắt dính thích ứng (Adaptive Multi-offset) & Lõi đậm 35% tự động khóa chính xác mọi nét chì HB/2B mờ, khử vết tẩy xóa và tự bù lệch tâm.</p>
 
           <div>
@@ -1307,6 +1307,14 @@
           ml: { x: 46.1, y: 366.9 },
           mr: { x: 767.9, y: 354.6 }
         },
+        smallAnchors: [
+          { x: 235.0, y: 400.5 }, { x: 405.5, y: 401.5 },
+          { x: 236.5, y: 591.5 }, { x: 406.5, y: 592.0 },
+          { x: 236.5, y: 618.5 }, { x: 406.5, y: 618.5 },
+          { x: 237.0, y: 729.5 }, { x: 406.5, y: 728.5 },
+          { x: 188.5, y: 744.0 }, { x: 298.5, y: 743.0 }, { x: 514.0, y: 742.5 },
+          { x: 188.5, y: 1028.0 }, { x: 297.5, y: 1028.5 }, { x: 405.5, y: 1029.0 }, { x: 514.0, y: 1028.5 }
+        ],
         markerInRef: 8.5,
         markerOutRef: 20.0,
         made: { cols: [716.7, 731.9, 746.8], y0: 136.5, dy: 20.75 },
@@ -1348,6 +1356,7 @@
       appState.activeTemplateId = tpl.id;
       REF_CORNERS = tpl.corners;
       appState.extraAnchors = null;
+      appState.refinedBotPairs = null;
       _cachedHomographyKey = "";
       _cachedHomography = null;
       _cachedTopHomography = null;
@@ -1408,6 +1417,7 @@
         br: { x: 792.0, y: 1101.0 }
       },
       extraAnchors: null,
+      refinedBotPairs: null,
       currentScan: {
         studentName: "Đào Duy Khánh",
         studentClass: "12B1",
@@ -1487,13 +1497,80 @@
       return h;
     }
 
+    function computeHomographyLeastSquares(srcPts, dstPts) {
+      const n = Math.min(srcPts.length, dstPts.length);
+      if (n < 4) return null;
+      if (n === 4) return computeHomographyMatrix(srcPts, dstPts);
+
+      const solveSubset = (sPts, dPts) => {
+        const ATA = Array.from({ length: 8 }, () => new Float64Array(8));
+        const ATb = new Float64Array(8);
+        for (let i = 0; i < sPts.length; i++) {
+          const x = sPts[i].x, y = sPts[i].y;
+          const u = dPts[i].x, v = dPts[i].y;
+          const r1 = [x, y, 1, 0, 0, 0, -u * x, -u * y];
+          const r2 = [0, 0, 0, x, y, 1, -v * x, -v * y];
+          for (let a = 0; a < 8; a++) {
+            ATb[a] += r1[a] * u + r2[a] * v;
+            for (let b = 0; b < 8; b++) {
+              ATA[a][b] += r1[a] * r1[b] + r2[a] * r2[b];
+            }
+          }
+        }
+        const M = ATA.map((row, i) => [...row, ATb[i]]);
+        for (let col = 0; col < 8; col++) {
+          let maxR = col;
+          for (let r = col + 1; r < 8; r++) {
+            if (Math.abs(M[r][col]) > Math.abs(M[maxR][col])) maxR = r;
+          }
+          if (Math.abs(M[maxR][col]) < 1e-10) return null;
+          [M[col], M[maxR]] = [M[maxR], M[col]];
+          const piv = M[col][col];
+          for (let r = col + 1; r < 8; r++) {
+            const f = M[r][col] / piv;
+            for (let c = col; c <= 8; c++) M[r][c] -= f * M[col][c];
+          }
+        }
+        const h = new Array(8).fill(0);
+        for (let i = 7; i >= 0; i--) {
+          let sum = M[i][8];
+          for (let j = i + 1; j < 8; j++) sum -= M[i][j] * h[j];
+          h[i] = sum / M[i][i];
+        }
+        return h;
+      };
+
+      let H = solveSubset(srcPts, dstPts);
+      if (!H || n < 6) return H;
+      // 1-round outlier rejection (IRLS/RANSAC-lite): drop points with reprojection error > 7px
+      const inSrc = [], inDst = [];
+      for (let i = 0; i < n; i++) {
+        const x = srcPts[i].x, y = srcPts[i].y;
+        const den = H[6] * x + H[7] * y + 1.0;
+        if (Math.abs(den) < 1e-6) continue;
+        const px = (H[0] * x + H[1] * y + H[2]) / den;
+        const py = (H[3] * x + H[4] * y + H[5]) / den;
+        if (Math.hypot(px - dstPts[i].x, py - dstPts[i].y) <= 7.0) {
+          inSrc.push(srcPts[i]);
+          inDst.push(dstPts[i]);
+        }
+      }
+      if (inSrc.length >= 4 && inSrc.length < n) {
+        const H2 = solveSubset(inSrc, inDst);
+        if (H2) H = H2;
+      }
+      return H;
+    }
+
     function refToImagePoint(rx, ry) {
       const c = appState.corners;
       const ex = appState.extraAnchors;
+      const rbp = appState.refinedBotPairs;
       const tpl = getActiveTemplate();
       const has6 = !!(tpl.extraAnchors && ex && ex.ml && ex.mr);
+      const rbpCount = (rbp && rbp.src && rbp.src.length >= 4) ? rbp.src.length : 0;
       const key = `${tpl.id}|${c.tl.x.toFixed(2)},${c.tl.y.toFixed(2)}|${c.tr.x.toFixed(2)},${c.tr.y.toFixed(2)}|${c.bl.x.toFixed(2)},${c.bl.y.toFixed(2)}|${c.br.x.toFixed(2)},${c.br.y.toFixed(2)}` +
-        (has6 ? `|${ex.ml.x.toFixed(2)},${ex.ml.y.toFixed(2)}|${ex.mr.x.toFixed(2)},${ex.mr.y.toFixed(2)}` : "");
+        (has6 ? `|${ex.ml.x.toFixed(2)},${ex.ml.y.toFixed(2)}|${ex.mr.x.toFixed(2)},${ex.mr.y.toFixed(2)}|r${rbpCount}` : "");
       if (key !== _cachedHomographyKey) {
         _cachedHomography = computeHomographyMatrix(
           [REF_CORNERS.tl, REF_CORNERS.tr, REF_CORNERS.bl, REF_CORNERS.br],
@@ -1504,10 +1581,12 @@
             [REF_CORNERS.tl, REF_CORNERS.tr, tpl.extraAnchors.ml, tpl.extraAnchors.mr],
             [c.tl, c.tr, ex.ml, ex.mr]
           );
-          _cachedBotHomography = computeHomographyMatrix(
-            [tpl.extraAnchors.ml, tpl.extraAnchors.mr, REF_CORNERS.bl, REF_CORNERS.br],
-            [ex.ml, ex.mr, c.bl, c.br]
-          );
+          _cachedBotHomography = (rbpCount >= 4)
+            ? computeHomographyLeastSquares(rbp.src, rbp.dst)
+            : computeHomographyMatrix(
+                [tpl.extraAnchors.ml, tpl.extraAnchors.mr, REF_CORNERS.bl, REF_CORNERS.br],
+                [ex.ml, ex.mr, c.bl, c.br]
+              );
         } else {
           _cachedTopHomography = null;
           _cachedBotHomography = null;
@@ -2450,6 +2529,7 @@
         br: { x: REF_CORNERS.br.x * sx, y: REF_CORNERS.br.y * sy }
       };
       appState.extraAnchors = null;
+      appState.refinedBotPairs = null;
       runOMRGrading();
       showToast("Đã đặt lại tọa độ 4 góc chuẩn");
     }
@@ -2478,13 +2558,20 @@
             mr: { x: res.extra.mr.x * sx, y: res.extra.mr.y * sy }
           }
         : null;
+      appState.refinedBotPairs = (res.smallPairs && res.smallPairs.src && res.smallPairs.src.length >= 6)
+        ? {
+            src: res.smallPairs.src,
+            dst: res.smallPairs.dst.map(p => ({ x: p.x * sx, y: p.y * sy }))
+          }
+        : null;
       runOMRGrading();
       const totalNeed = getActiveTemplate().extraAnchors ? 6 : 4;
       const totalOk = res.okCount + (appState.extraAnchors ? 2 : 0);
+      const smallCnt = appState.refinedBotPairs ? Math.max(0, appState.refinedBotPairs.src.length - 2) : 0;
       if (!silent) {
         showToast(
           totalOk === totalNeed
-            ? `Đã tự động bắt chuẩn ${totalOk}/${totalNeed} điểm neo ô vuông đen!`
+            ? `Đã tự động khóa chuẩn ${totalOk}/${totalNeed} điểm lớn` + (smallCnt > 0 ? ` + ${smallCnt} ô nhỏ!` : "!")
             : `Đã bắt ${totalOk}/${totalNeed} điểm neo — kiểm tra và căn chỉnh nếu cần.`
         );
       }
@@ -2773,6 +2860,76 @@
         };
       }
 
+      // Optional 15 small zone fiducial refinement (Mẫu 2: immune to bottom-cropped BL/BR & paper bending)
+      let smallPairs = null;
+      if (tpl.smallAnchors && extraOut && extraOut.ml && extraOut.mr && !hintBoxes) {
+        const H_top = computeHomographyMatrix(
+          [tpl.corners.tl, tpl.corners.tr, tpl.extraAnchors.ml, tpl.extraAnchors.mr],
+          [tlOut, trOut, extraOut.ml, extraOut.mr]
+        );
+        if (H_top) {
+          const sRIn = Math.max(2, Math.round(4.5 * sx));
+          const sROut = Math.max(6, Math.round(10.5 * sx));
+          const sInA = (2 * sRIn) * (2 * sRIn);
+          const sOutA = (2 * sROut) * (2 * sROut);
+          const snapSmall = (px, py, rad) => {
+            let bSc = -1e9, bX = Math.round(px), bY = Math.round(py);
+            const y0 = Math.max(sROut + 1, Math.round(py - rad));
+            const y1 = Math.min(h - sROut - 1, Math.round(py + rad));
+            const x0 = Math.max(sROut + 1, Math.round(px - rad));
+            const x1 = Math.min(w - sROut - 1, Math.round(px + rad));
+            for (let yy = y0; yy <= y1; yy += 2) {
+              for (let xx = x0; xx <= x1; xx += 2) {
+                const inn = boxMean(xx - sRIn, yy - sRIn, xx + sRIn, yy + sRIn);
+                if (inn > 130) continue;
+                const outA = boxMean(xx - sROut, yy - sROut, xx + sROut, yy + sROut);
+                const ring = (outA * sOutA - inn * sInA) / (sOutA - sInA);
+                const sc = ring - inn;
+                if (sc > bSc) { bSc = sc; bX = xx; bY = yy; }
+              }
+            }
+            if (bSc >= 26) {
+              let fb = -1e9, fx = bX, fy = bY;
+              for (let yy = Math.max(sROut + 1, bY - 2); yy <= Math.min(h - sROut - 1, bY + 2); yy++) {
+                for (let xx = Math.max(sROut + 1, bX - 2); xx <= Math.min(w - sROut - 1, bX + 2); xx++) {
+                  const inn = boxMean(xx - sRIn, yy - sRIn, xx + sRIn, yy + sRIn);
+                  const outA = boxMean(xx - sROut, yy - sROut, xx + sROut, yy + sROut);
+                  const sc = (outA * sOutA - inn * sInA) / (sOutA - sInA) - inn;
+                  if (sc > fb) { fb = sc; fx = xx; fy = yy; }
+                }
+              }
+              return { x: fx, y: fy, ok: true };
+            }
+            return null;
+          };
+          const srcArr = [tpl.extraAnchors.ml, tpl.extraAnchors.mr];
+          const dstArr = [{ x: extraOut.ml.x, y: extraOut.ml.y }, { x: extraOut.mr.x, y: extraOut.mr.y }];
+          for (const sa of tpl.smallAnchors) {
+            const den = H_top[6] * sa.x + H_top[7] * sa.y + 1.0;
+            if (Math.abs(den) < 1e-6) continue;
+            const px = (H_top[0] * sa.x + H_top[1] * sa.y + H_top[2]) / den;
+            const py = (H_top[3] * sa.x + H_top[4] * sa.y + H_top[5]) / den;
+            const tol = Math.round(0.025 * w + Math.max(0, (sa.y - 360) / 700) * 0.045 * w);
+            const sn = snapSmall(px, py, tol);
+            if (sn) { srcArr.push(sa); dstArr.push({ x: sn.x, y: sn.y }); }
+          }
+          // Also include BL & BR only if close to top-projected position (never grabs cropped/watermark!)
+          for (const [refPt, detPt] of [[tpl.corners.bl, blOut], [tpl.corners.br, brOut]]) {
+            const den = H_top[6] * refPt.x + H_top[7] * refPt.y + 1.0;
+            if (Math.abs(den) < 1e-6) continue;
+            const px = (H_top[0] * refPt.x + H_top[1] * refPt.y + H_top[2]) / den;
+            const py = (H_top[3] * refPt.x + H_top[4] * refPt.y + H_top[5]) / den;
+            if (detPt.ok && Math.hypot(detPt.x - px, detPt.y - py) <= 0.055 * w) {
+              srcArr.push(refPt);
+              dstArr.push({ x: detPt.x, y: detPt.y });
+            }
+          }
+          if (srcArr.length >= 6) {
+            smallPairs = { src: srcArr, dst: dstArr };
+          }
+        }
+      }
+
       const okCount = [tlOut.ok, trOut.ok, blOut.ok, brOut.ok].filter(Boolean).length;
       return {
         corners: {
@@ -2782,6 +2939,7 @@
           br: { x: brOut.x, y: brOut.y }
         },
         extra: extraOut,
+        smallPairs,
         okCount
       };
     }

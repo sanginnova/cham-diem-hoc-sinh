@@ -401,20 +401,20 @@
               <div id="resExamCodeBadge" class="text-sm sm:text-base font-bold text-amber-400 font-mono-code mt-0.5">104</div>
               <div id="resExamKeyStatus" class="text-[9px] sm:text-[10px] text-emerald-400 truncate">Khớp đề</div>
             </div>
-            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-1.5 sm:p-2.5 text-center">
-              <div class="text-[10px] sm:text-[11px] text-slate-400 font-medium truncate">Phần I</div>
-              <div id="scorePart1" class="text-sm sm:text-base font-bold text-white font-mono-code mt-0.5">2.50</div>
-              <div id="countPart1" class="text-[9px] sm:text-[10px] text-slate-400 truncate">10/12</div>
+            <div class="bg-slate-950/70 border border-sky-500/30 rounded-xl p-1.5 sm:p-2.5 text-center">
+              <div class="text-[10px] sm:text-[11px] text-sky-300 font-semibold truncate">Phần 1</div>
+              <div class="text-sm sm:text-base font-bold text-white font-mono-code mt-0.5"><span id="scorePart1">2.50</span><span class="text-[10px] text-slate-400 font-normal">/3đ</span></div>
+              <div id="countPart1" class="text-[9px] sm:text-[10px] text-slate-400 truncate">10/12 câu</div>
             </div>
-            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-1.5 sm:p-2.5 text-center">
-              <div class="text-[10px] sm:text-[11px] text-slate-400 font-medium truncate">Phần II</div>
-              <div id="scorePart2" class="text-sm sm:text-base font-bold text-white font-mono-code mt-0.5">1.10</div>
+            <div class="bg-slate-950/70 border border-violet-500/30 rounded-xl p-1.5 sm:p-2.5 text-center">
+              <div class="text-[10px] sm:text-[11px] text-violet-300 font-semibold truncate">Phần 2</div>
+              <div class="text-sm sm:text-base font-bold text-white font-mono-code mt-0.5"><span id="scorePart2">1.10</span><span class="text-[10px] text-slate-400 font-normal">/2đ</span></div>
               <div id="countPart2" class="text-[9px] sm:text-[10px] text-slate-400 truncate">5/8 ý</div>
             </div>
-            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-1.5 sm:p-2.5 text-center">
-              <div class="text-[10px] sm:text-[11px] text-slate-400 font-medium truncate">Phần III</div>
-              <div id="scorePart3" class="text-sm sm:text-base font-bold text-white font-mono-code mt-0.5">2.00</div>
-              <div id="countPart3" class="text-[9px] sm:text-[10px] text-slate-400 truncate">4/4</div>
+            <div class="bg-slate-950/70 border border-emerald-500/30 rounded-xl p-1.5 sm:p-2.5 text-center">
+              <div class="text-[10px] sm:text-[11px] text-emerald-300 font-semibold truncate">Phần 3</div>
+              <div class="text-sm sm:text-base font-bold text-white font-mono-code mt-0.5"><span id="scorePart3">2.00</span><span class="text-[10px] text-slate-400 font-normal">/2đ</span></div>
+              <div id="countPart3" class="text-[9px] sm:text-[10px] text-slate-400 truncate">4/4 câu</div>
             </div>
           </div>
 
@@ -1920,9 +1920,42 @@
         });
       }
 
-      // 5. Draw Bottom-Left Summary Stamp (never covers top student name/class header for Gemini Vision)
+      // 5. Ghi điểm riêng từng Phần 1, 2, 3 trực tiếp lên phiếu (đặc biệt điền thẳng vào 3 dòng ĐIỂM PHẦN I/2/3 trên Mẫu 2)
       if (drawTopStamp) {
-        const bh = 75 * scale;
+        const fmtVN = v => v.toFixed(2).replace(".", ",");
+        const tplNow = getActiveTemplate();
+        if (tplNow.id === "cdn1_phach") {
+          const lineMarks = [
+            { x: 602, y: 500, txt: `${fmtVN(scan.scores.p1)} đ (${scan.scores.p1Correct}/12)` },
+            { x: 602, y: 571, txt: `${fmtVN(scan.scores.p2)} đ (${scan.scores.p2CorrectY}/8 ý)` },
+            { x: 602, y: 641, txt: `${fmtVN(scan.scores.p3)} đ (${scan.scores.p3Correct}/4)` }
+          ];
+          ctx.font = `bold ${Math.round(15.5 * scale)}px Inter, sans-serif`;
+          lineMarks.forEach(item => {
+            const pt = refToImagePoint(item.x, item.y);
+            const tw = ctx.measureText(item.txt).width;
+            ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+            ctx.fillRect(pt.x - 4 * scale, pt.y - 15 * scale, tw + 8 * scale, 20 * scale);
+            ctx.fillStyle = "#dc2626";
+            ctx.fillText(item.txt, pt.x, pt.y);
+          });
+
+          // Hộp Tổng Trắc Nghiệm nổi bật ngay dưới dòng ĐIỂM PHẦN 3
+          const totPt = refToImagePoint(488, 690);
+          const totW = 248 * scale;
+          const totH = 34 * scale;
+          ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+          ctx.fillRect(totPt.x, totPt.y, totW, totH);
+          ctx.strokeStyle = "#dc2626";
+          ctx.lineWidth = 2.2 * scale;
+          ctx.strokeRect(totPt.x, totPt.y, totW, totH);
+          ctx.fillStyle = "#b91c1c";
+          ctx.font = `bold ${Math.round(14.5 * scale)}px Inter, sans-serif`;
+          ctx.fillText(`TỔNG TN: ${fmtVN(scan.scores.totalTN)} / 7,00 đ`, totPt.x + 10 * scale, totPt.y + 22 * scale);
+        }
+
+        // Hộp tổng hợp chi tiết ở góc dưới trái (ghi rõ từng Phần 1, 2, 3)
+        const bh = 78 * scale;
         const bw = Math.min(526 * scale, w - 24 * scale);
         const bx = 12 * scale;
         const by = Math.max(10 * scale, h - bh - 10 * scale);
@@ -1934,16 +1967,17 @@
 
         ctx.fillStyle = "#b91c1c";
         ctx.font = `bold ${Math.round(11.5 * scale)}px Inter, sans-serif`;
-        const titleLine = `HỌ TÊN: ${(scan.studentName || "").toUpperCase()} - LỚP: ${scan.studentClass || "12B1"} - MÃ ĐỀ: ${code}`;
+        const idLbl = tplNow.headerCrop?.isPhach ? "PHÁCH" : "HỌ TÊN";
+        const titleLine = `${idLbl}: ${(scan.studentName || "").toUpperCase()} - LỚP: ${scan.studentClass || "12B1"} - MÃ ĐỀ: ${code}`;
         ctx.fillText(titleLine, bx + 8 * scale, by + 16 * scale);
 
-        ctx.font = `bold ${Math.round(10 * scale)}px Inter, sans-serif`;
-        ctx.fillText(`PHẦN I (12 câu ABCD):  ${scan.scores.p1.toFixed(2)} / 3,00 điểm (${scan.scores.p1Correct}/12 câu)`, bx + 8 * scale, by + 31 * scale);
-        ctx.fillText(`PHẦN II (Đúng/Sai):    ${scan.scores.p2.toFixed(2)} / 2,00 điểm (${scan.scores.p2CorrectY}/8 ý đúng)`, bx + 8 * scale, by + 45 * scale);
-        ctx.fillText(`PHẦN III (Điền số):     ${scan.scores.p3.toFixed(2)} / 2,00 điểm (${scan.scores.p3Correct}/4 câu)`, bx + 8 * scale, by + 58 * scale);
+        ctx.font = `bold ${Math.round(10.5 * scale)}px Inter, sans-serif`;
+        ctx.fillText(`PHẦN 1 (12 câu ABCD):  ${fmtVN(scan.scores.p1)} / 3,00 điểm (${scan.scores.p1Correct}/12 câu)`, bx + 8 * scale, by + 32 * scale);
+        ctx.fillText(`PHẦN 2 (Đúng/Sai):      ${fmtVN(scan.scores.p2)} / 2,00 điểm (${scan.scores.p2CorrectY}/8 ý đúng)`, bx + 8 * scale, by + 46 * scale);
+        ctx.fillText(`PHẦN 3 (Điền số):       ${fmtVN(scan.scores.p3)} / 2,00 điểm (${scan.scores.p3Correct}/4 câu)`, bx + 8 * scale, by + 60 * scale);
 
         ctx.font = `bold ${Math.round(11.5 * scale)}px Inter, sans-serif`;
-        ctx.fillText(`TỔNG TRẮC NGHIỆM:   ${scan.scores.totalTN.toFixed(2)} / 7,00 điểm`, bx + 8 * scale, by + 71 * scale);
+        ctx.fillText(`TỔNG TRẮC NGHIỆM:   ${fmtVN(scan.scores.totalTN)} / 7,00 điểm`, bx + 8 * scale, by + 73 * scale);
       }
 
       // 6. Draw 4 Corner Alignment Frame & Interactive Handles if Calibration Mode is ON

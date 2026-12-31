@@ -526,11 +526,14 @@
             <h2 class="text-base sm:text-lg font-bold text-white">Quản Lý Bộ Đáp Án Chuẩn Các Mã Đề</h2>
             <p id="examKeySubtitle" class="text-xs text-slate-400">Hỗ trợ chuyển đổi nhanh giữa bộ Toán 12 GHK1 (Mẫu 1) và Toán 10 CHK1 2025-2026 (Mẫu 2).</p>
             <div class="flex flex-wrap items-center gap-2 mt-2">
-              <button onclick="loadPresetExamKeys('v19')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-sky-300 transition">
-                Nạp bộ Toán 12 GHK1 (Mẫu 1)
+              <button onclick="loadPresetExamKeys('toan12_chk1')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-[11px] font-semibold text-amber-300 transition">
+                Toán 12 CHK1 (26-27)
               </button>
-              <button onclick="loadPresetExamKeys('cdn1_phach')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[11px] font-semibold text-amber-300 transition">
-                Nạp bộ Toán 10 CHK1 (Mẫu 2)
+              <button onclick="loadPresetExamKeys('toan10_chk1')" class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-[11px] font-semibold text-sky-300 transition">
+                Toán 10 CHK1 (25-26)
+              </button>
+              <button onclick="loadPresetExamKeys('v19')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-slate-300 transition">
+                Toán 12 GHK1 (Mẫu 1)
               </button>
               <button onclick="exportExamKeysExcelTemplate()" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-[11px] font-semibold text-emerald-300 transition">
                 📥 Xuất mẫu Excel (.xlsx)
@@ -936,20 +939,82 @@
       }
     };
 
+    const TOAN12_CHK1_EXAM_KEYS = {
+      "101": {
+        code: "101",
+        name: "Mã đề 101 (Toán 12 CHK1 - Bộ 1)",
+        p1: ["C", "D", "A", "C", "D", "D", "A", "C", "D", "C", "D", "B"],
+        p2: { q13: ["Đ", "Đ", "S", "Đ"], q14: ["Đ", "Đ", "S", "Đ"] },
+        p3: { q15: "9", q16: "8", q17: "31,2", q18: "0" }
+      },
+      "102": {
+        code: "102",
+        name: "Mã đề 102 (Toán 12 CHK1 - Bộ 1)",
+        p1: ["D", "C", "B", "C", "A", "A", "C", "B", "B", "C", "B", "A"],
+        p2: { q13: ["S", "Đ", "Đ", "Đ"], q14: ["S", "Đ", "Đ", "Đ"] },
+        p3: { q15: "0", q16: "8", q17: "9", q18: "31,2" }
+      },
+      "103": {
+        code: "103",
+        name: "Mã đề 103 (Toán 12 CHK1 - Bộ 1)",
+        p1: ["B", "C", "D", "B", "D", "C", "A", "B", "D", "B", "D", "A"],
+        p2: { q13: ["S", "Đ", "Đ", "Đ"], q14: ["Đ", "S", "Đ", "Đ"] },
+        p3: { q15: "31,2", q16: "8", q17: "9", q18: "0" }
+      },
+      "104": {
+        code: "104",
+        name: "Mã đề 104 (Toán 12 CHK1 - Bộ 1)",
+        p1: ["C", "B", "A", "B", "C", "D", "D", "C", "D", "D", "B", "A"],
+        p2: { q13: ["Đ", "Đ", "Đ", "S"], q14: ["Đ", "Đ", "Đ", "S"] },
+        p3: { q15: "31,2", q16: "0", q17: "8", q18: "9" }
+      },
+      "201": {
+        code: "201",
+        name: "Mã đề 201 (Toán 12 CHK1 - Bộ 2)",
+        p1: ["B", "D", "B", "B", "A", "A", "D", "C", "D", "C", "D", "A"],
+        p2: { q13: ["Đ", "Đ", "Đ", "S"], q14: ["Đ", "Đ", "S", "Đ"] },
+        p3: { q15: "12", q16: "7", q17: "6,0", q18: "18" }
+      },
+      "202": {
+        code: "202",
+        name: "Mã đề 202 (Toán 12 CHK1 - Bộ 2)",
+        p1: ["A", "D", "B", "B", "C", "A", "C", "B", "C", "C", "C", "A"],
+        p2: { q13: ["Đ", "Đ", "S", "Đ"], q14: ["Đ", "Đ", "Đ", "S"] },
+        p3: { q15: "18", q16: "12", q17: "7", q18: "6,0" }
+      },
+      "203": {
+        code: "203",
+        name: "Mã đề 203 (Toán 12 CHK1 - Bộ 2)",
+        p1: ["D", "A", "C", "A", "D", "C", "A", "D", "A", "B", "C", "C"],
+        p2: { q13: ["S", "Đ", "Đ", "Đ"], q14: ["S", "Đ", "Đ", "Đ"] },
+        p3: { q15: "18", q16: "6,0", q17: "12", q18: "7" }
+      },
+      "204": {
+        code: "204",
+        name: "Mã đề 204 (Toán 12 CHK1 - Bộ 2)",
+        p1: ["D", "A", "B", "B", "C", "A", "C", "A", "D", "B", "C", "B"],
+        p2: { q13: ["S", "Đ", "Đ", "Đ"], q14: ["Đ", "S", "Đ", "Đ"] },
+        p3: { q15: "7", q16: "18", q17: "12", q18: "6,0" }
+      }
+    };
+
     function getDefaultKeysForTemplate(tplId) {
-      return tplId === "cdn1_phach" ? TOAN10_CHK1_EXAM_KEYS : DEFAULT_EXAM_KEYS;
+      if (tplId === "toan10_chk1") return TOAN10_CHK1_EXAM_KEYS;
+      if (tplId === "cdn1_phach" || tplId === "toan12_chk1") return TOAN12_CHK1_EXAM_KEYS;
+      return DEFAULT_EXAM_KEYS;
     }
 
     function getKeysStorageKey(tplId) {
-      return `smartomr_exam_keys_v23_${tplId || "v19"}`;
+      return `smartomr_exam_keys_v232_${tplId || "v19"}`;
     }
 
     function loadKeysForTemplate(tplId, forceDefaults = false) {
+      const storageTarget = (tplId === "toan10_chk1" || tplId === "toan12_chk1") ? appState.activeTemplateId : tplId;
       const defaults = getDefaultKeysForTemplate(tplId);
       let loaded = JSON.parse(JSON.stringify(defaults));
       if (!forceDefaults) {
         try {
-          const saved = localStorage.getItem(getKeysStorageKey(tplId));
+          const saved = localStorage.getItem(getKeysStorageKey(storageTarget));
           if (saved) {
             const parsed = JSON.parse(saved);
             if (parsed && typeof parsed === "object") {
@@ -958,28 +1023,35 @@
           }
         } catch (e) {}
       } else {
-        try { localStorage.setItem(getKeysStorageKey(tplId), JSON.stringify(loaded)); } catch (e) {}
+        try { localStorage.setItem(getKeysStorageKey(storageTarget), JSON.stringify(loaded)); } catch (e) {}
       }
       appState.examKeys = loaded;
-      // Thang điểm Phần II: Mẫu 2 Toán 10 CHK1 dùng chia đều 0.25đ/ý theo Hướng dẫn chấm
-      appState.part2Rule = tplId === "cdn1_phach" ? "equal" : "bgd";
+      // Thang điểm Phần II: CHK1 Toán 12 & Toán 10 dùng chia đều 0.25đ/ý; GHK1 v19 dùng chuẩn BGD
+      appState.part2Rule = (tplId === "v19") ? "bgd" : "equal";
       const radioRule = document.querySelector(`input[name="part2Rule"][value="${appState.part2Rule}"]`);
       if (radioRule) radioRule.checked = true;
       const subEl = document.getElementById("examKeySubtitle");
       if (subEl) {
-        subEl.textContent = tplId === "cdn1_phach"
-          ? "Đang dùng bộ đáp án chuẩn Toán 10 Cuối HK1 2025-2026 (8 mã: 101–104, 201–204 | P2: 0.25đ/ý)."
-          : "Đang dùng bộ đáp án chuẩn Toán 12 Giữa HK1 (8 mã: 101–104, 201–204 | P2: 0.1/0.25/0.5/1.0).";
+        if (tplId === "toan10_chk1") {
+          subEl.textContent = "Đang dùng bộ đáp án chuẩn Toán 10 Cuối HK1 2025-2026 (8 mã: 101–104, 201–204 | P2: 0.25đ/ý).";
+        } else if (tplId === "cdn1_phach" || tplId === "toan12_chk1") {
+          subEl.textContent = "Đang dùng bộ đáp án chuẩn Toán 12 Cuối HK1 2026-2027 (8 mã: 101–104, 201–204 | P2: 0.25đ/ý).";
+        } else {
+          subEl.textContent = "Đang dùng bộ đáp án chuẩn Toán 12 Giữa HK1 (8 mã: 101–104, 201–204 | P2: 0.1/0.25/0.5/1.0).";
+        }
       }
     }
 
-    function loadPresetExamKeys(presetTplId) {
-      loadKeysForTemplate(presetTplId, true);
+    function loadPresetExamKeys(presetId) {
+      loadKeysForTemplate(presetId, true);
       renderExamKeysTab();
       recalculateScoresFromState();
-      showToast(presetTplId === "cdn1_phach"
-        ? "Đã nạp chuẩn 8 mã đề Toán 10 Cuối HK1 (101–104, 201–204)!"
-        : "Đã nạp chuẩn 8 mã đề Toán 12 Giữa HK1 (101–104, 201–204)!");
+      const msgMap = {
+        toan12_chk1: "Đã nạp chuẩn 8 mã đề Toán 12 Cuối HK1 2026–2027 (101–104, 201–204)!",
+        toan10_chk1: "Đã nạp chuẩn 8 mã đề Toán 10 Cuối HK1 2025–2026 (101–104, 201–204)!",
+        v19: "Đã nạp chuẩn 8 mã đề Toán 12 Giữa HK1 (101–104, 201–204)!"
+      };
+      showToast(msgMap[presetId] || "Đã nạp bộ đáp án chuẩn!");
     }
 
     function exportExamKeysExcelTemplate() {
@@ -1703,7 +1775,10 @@
         const qNum = 15 + idx;
         const stVal = String(scan.p3Answers[qk] || "").trim().replace(".", ",");
         const ansVal = String(keyObj.p3[qk] || "").trim().replace(".", ",");
-        if (stVal === ansVal) {
+        const stNum = parseFloat(stVal.replace(",", "."));
+        const ansNum = parseFloat(ansVal.replace(",", "."));
+        const numMatch = stVal !== "" && ansVal !== "" && !isNaN(stNum) && !isNaN(ansNum) && Math.abs(stNum - ansNum) < 1e-6;
+        if (stVal === ansVal || numMatch) {
           p3Correct++;
         } else {
           p3WrongList.push(`C${qNum} (${stVal || "Trống"}→${ansVal})`);

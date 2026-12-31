@@ -8,6 +8,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -531,6 +532,13 @@
               <button onclick="loadPresetExamKeys('cdn1_phach')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[11px] font-semibold text-amber-300 transition">
                 Nạp bộ Toán 10 CHK1 (Mẫu 2)
               </button>
+              <button onclick="exportExamKeysExcelTemplate()" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-[11px] font-semibold text-emerald-300 transition">
+                📥 Xuất mẫu Excel (.xlsx)
+              </button>
+              <label for="inpExcelExamKeys" class="cursor-pointer px-2.5 py-1 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-400/50 text-[11px] font-semibold text-indigo-200 transition">
+                📤 Nạp từ Excel (.xlsx)
+              </label>
+              <input id="inpExcelExamKeys" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importExamKeysFromExcel(event)" />
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -972,6 +980,128 @@
       showToast(presetTplId === "cdn1_phach"
         ? "Đã nạp chuẩn 8 mã đề Toán 10 Cuối HK1 (101–104, 201–204)!"
         : "Đã nạp chuẩn 8 mã đề Toán 12 Giữa HK1 (101–104, 201–204)!");
+    }
+
+    function exportExamKeysExcelTemplate() {
+      if (typeof XLSX === "undefined") {
+        showToast("Thư viện Excel chưa tải xong — kiểm tra kết nối mạng rồi thử lại!", true);
+        return;
+      }
+      const codes = Object.keys(appState.examKeys).sort();
+      const rows = [["Câu hỏi", ...codes]];
+      for (let q = 1; q <= 12; q++) {
+        rows.push([q, ...codes.map(c => (appState.examKeys[c]?.p1?.[q - 1] || "A"))]);
+      }
+      rows.push([13, ...codes.map(c => (appState.examKeys[c]?.p2?.q13 || ["Đ", "Đ", "S", "S"]).join(""))]);
+      rows.push([14, ...codes.map(c => (appState.examKeys[c]?.p2?.q14 || ["S", "Đ", "Đ", "S"]).join(""))]);
+      ["q15", "q16", "q17", "q18"].forEach((qk, idx) => {
+        rows.push([15 + idx, ...codes.map(c => String(appState.examKeys[c]?.p3?.[qk] ?? ""))]);
+      });
+      rows.push([]);
+      rows.push(["HƯỚNG DẪN:", "Giữ nguyên cột 'Câu hỏi' (1..18). Có thể thêm/sửa thoải mái các cột Mã đề (101, 102, 201...). Câu 13-14 gõ 4 ký tự Đ/S (VD: ĐĐSĐ hoặc DDSD). Câu 15-18 gõ số (VD: -9 hoặc 5,2)."]);
+
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws["!cols"] = [{ wch: 12 }, ...codes.map(() => ({ wch: 11 }))];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Dap_An_SmartOMR");
+      const tplTag = appState.activeTemplateId === "cdn1_phach" ? "Mau2" : "Mau1";
+      XLSX.writeFile(wb, `Mau_Nap_Dap_An_SmartOMR_${tplTag}.xlsx`);
+      showToast(`Đã tải file mẫu Excel (${codes.length} mã đề)!`);
+    }
+
+    function importExamKeysFromExcel(event) {
+      const file = event.target?.files?.[0];
+      if (!file) return;
+      if (typeof XLSX === "undefined") {
+        showToast("Thư viện Excel chưa tải xong — kiểm tra kết nối mạng rồi thử lại!", true);
+        event.target.value = "";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: "array" });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "" });
+          if (!rows || rows.length < 2) throw new Error("File Excel trống.");
+
+          // Tìm hàng tiêu đề chứa các mã đề (hàng ngay trên dòng Câu 1 hoặc hàng có >= 1 mã đề 3-4 chữ số)
+          let headerIdx = -1;
+          let codeCols = [];
+          for (let r = 0; r < Math.min(rows.length, 10); r++) {
+            const found = [];
+            for (let c = 1; c < rows[r].length; c++) {
+              const raw = String(rows[r][c] || "").trim().replace(/^Mã\s*đề\s*/i, "");
+              if (/^\d{2,4}$/.test(raw)) found.push({ col: c, code: raw });
+            }
+            if (found.length > 0) {
+              headerIdx = r;
+              codeCols = found;
+              break;
+            }
+          }
+          if (headerIdx === -1 || codeCols.length === 0) {
+            throw new Error("Không tìm thấy hàng tiêu đề chứa Mã đề (VD: 101, 102, 201...).");
+          }
+
+          // Map số câu 1..18 -> hàng tương ứng
+          const qRowMap = {};
+          for (let r = headerIdx + 1; r < rows.length; r++) {
+            const first = String(rows[r][0] || "").trim().replace(/^Câu\s*/i, "");
+            const qNum = parseInt(first, 10);
+            if (!isNaN(qNum) && qNum >= 1 && qNum <= 18 && qRowMap[qNum] === undefined) {
+              qRowMap[qNum] = rows[r];
+            }
+          }
+
+          const parseDS = str => {
+            const cleaned = String(str || "").toUpperCase().replace(/[^ĐDS]/g, "");
+            const out = [];
+            for (let i = 0; i < 4; i++) {
+              const ch = cleaned[i] || "Đ";
+              out.push(ch === "S" ? "S" : "Đ");
+            }
+            return out;
+          };
+
+          const newKeys = {};
+          codeCols.forEach(({ col, code }) => {
+            const p1 = [];
+            for (let q = 1; q <= 12; q++) {
+              const v = String(qRowMap[q]?.[col] || "A").trim().toUpperCase().replace(/[^ABCD]/g, "");
+              p1.push(v[0] || "A");
+            }
+            const q13 = parseDS(qRowMap[13]?.[col] || "ĐĐSS");
+            const q14 = parseDS(qRowMap[14]?.[col] || "ĐĐSS");
+            const normNum = v => String(v ?? "").trim().replace(/\./g, ",");
+            newKeys[code] = {
+              code,
+              name: `Mã đề ${code} (Nạp từ Excel)`,
+              p1,
+              p2: { q13, q14 },
+              p3: {
+                q15: normNum(qRowMap[15]?.[col]),
+                q16: normNum(qRowMap[16]?.[col]),
+                q17: normNum(qRowMap[17]?.[col]),
+                q18: normNum(qRowMap[18]?.[col])
+              }
+            };
+          });
+
+          appState.examKeys = newKeys;
+          appState.editingKeyCode = codeCols[0].code;
+          localStorage.setItem(getKeysStorageKey(appState.activeTemplateId), JSON.stringify(appState.examKeys));
+          renderExamKeysTab();
+          recalculateScoresFromState();
+          showToast(`Đã nạp thành công ${codeCols.length} mã đề từ Excel (${codeCols.map(x => x.code).join(", ")})!`);
+        } catch (err) {
+          showToast(`Lỗi đọc file Excel: ${err.message || err}`, true);
+        } finally {
+          event.target.value = "";
+        }
+      };
+      reader.readAsArrayBuffer(file);
     }
 
     // =========================================================================

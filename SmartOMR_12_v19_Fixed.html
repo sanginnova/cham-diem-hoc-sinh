@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SmartOMR v23.3 — 19 Điểm Neo (6 Lớn + 15 Nhỏ) &amp; Đáp Án 10/11/12</title>
+  <title>SmartOMR v23.4 — 3 Mẫu Phiếu (GHK1, Toán 12 &amp; Toán 10 CHK1)</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -93,7 +93,7 @@
         <div>
           <div class="flex items-center gap-1.5">
             <h1 class="text-sm sm:text-lg font-bold tracking-tight text-white">SmartOMR</h1>
-            <span class="px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">v23.3 • 19 Điểm Neo</span>
+            <span class="px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">v23.4 • 3 Mẫu Phiếu</span>
             <button id="btnSyncModal" onclick="openSyncModal()" class="px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 flex items-center gap-1 transition" title="Kết nối real-time giữa Điện thoại và Máy tính">
               <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
               <span id="syncStatusText">Kết nối PC/ĐT</span>
@@ -213,7 +213,8 @@
             </div>
             <select id="selSheetTemplate" onchange="onSheetTemplateChange(this.value)" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 hover:border-amber-500/60 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-amber-300 focus:border-amber-400 focus:outline-none truncate">
               <option value="v19">Mẫu 1: Phiếu GHK1 (v19 — Mã đề giữa)</option>
-              <option value="cdn1_phach">Mẫu 2: Phiếu Rọc Phách CĐN1 (6 điểm neo)</option>
+              <option value="cdn1_phach">Mẫu 2: Phiếu Rọc Phách Toán 12 CHK1 (19 neo)</option>
+              <option value="toan10_phach">Mẫu 3: Phiếu Rọc Phách Toán 10 CHK1 (v19 • Phách trái)</option>
             </select>
           </div>
           <div class="flex items-center justify-between gap-2">
@@ -693,7 +694,7 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         <!-- OMR Calibration Parameters -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-          <h2 class="text-base font-bold text-white">Tinh Chỉnh Bộ Nhận Diện Quang Học (OMR Vision v23.3)</h2>
+          <h2 class="text-base font-bold text-white">Tinh Chỉnh Bộ Nhận Diện Quang Học (OMR Vision v23.4)</h2>
           <p class="text-xs text-slate-400">Động cơ Bắt dính thích ứng (Adaptive Multi-offset) & Lõi đậm 35% tự động khóa chính xác mọi nét chì HB/2B mờ, khử vết tẩy xóa và tự bù lệch tâm.</p>
 
           <div>
@@ -1030,7 +1031,7 @@
     function normalizePresetId(id) {
       if (id === "v19" || id === "toan12_ghk1") return "toan12_ghk1";
       if (id === "cdn1_phach" || id === "toan12_chk1") return "toan12_chk1";
-      if (id === "toan10_chk1") return "toan10_chk1";
+      if (id === "toan10_phach" || id === "toan10_chk1") return "toan10_chk1";
       if (id === "toan11_chk1") return "toan11_chk1";
       return "toan12_chk1";
     }
@@ -1136,7 +1137,7 @@
       ws["!cols"] = [{ wch: 12 }, ...codes.map(() => ({ wch: 11 }))];
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Dap_An_SmartOMR");
-      const tplTag = appState.activeTemplateId === "cdn1_phach" ? "Mau2" : "Mau1";
+      const tplTag = appState.activeTemplateId === "cdn1_phach" ? "Mau2" : (appState.activeTemplateId === "toan10_phach" ? "Mau3_T10" : "Mau1");
       XLSX.writeFile(wb, `Mau_Nap_Dap_An_SmartOMR_${tplTag}.xlsx`);
       showToast(`Đã tải file mẫu Excel (${codes.length} mã đề)!`);
     }
@@ -1339,6 +1340,58 @@
         },
         headerCrop: {
           x0: 335, x1: 565, y0: 78, y1: 185,
+          guideLabel: "VÙNG SỐ PHÁCH (TỰ ĐỘNG ĐỌC PHÁCH)",
+          isPhach: true
+        }
+      },
+      toan10_phach: {
+        id: "toan10_phach",
+        shortLabel: "Mẫu 3",
+        name: "Mẫu 3: Phiếu Rọc Phách Toán 10 CHK1 (v19 • Phách trái)",
+        corners: {
+          tl: { x: 250.0, y: 75.0 },
+          tr: { x: 770.0, y: 75.0 },
+          bl: { x: 250.0, y: 840.0 },
+          br: { x: 770.0, y: 840.0 }
+        },
+        liveGuideCorners: {
+          tl: { x: 250.0, y: 75.0 },
+          tr: { x: 770.0, y: 75.0 },
+          bl: { x: 250.0, y: 840.0 },
+          br: { x: 770.0, y: 840.0 }
+        },
+        smallAnchors: [
+          { x: 253.5, y: 197.7 }, { x: 459.2, y: 196.7 }, { x: 707.6, y: 199.7 },
+          { x: 253.5, y: 364.5 }, { x: 458.8, y: 365.4 }, { x: 708.6, y: 365.5 },
+          { x: 261.4, y: 422.2 }, { x: 455.0, y: 423.4 }, { x: 712.5, y: 423.0 },
+          { x: 262.5, y: 498.5 }, { x: 454.5, y: 499.5 }, { x: 712.5, y: 499.5 },
+          { x: 262.6, y: 581.6 }, { x: 510.5, y: 582.5 }, { x: 678.7, y: 583.5 },
+          { x: 261.5, y: 778.5 }, { x: 511.6, y: 779.0 }, { x: 677.8, y: 780.3 }
+        ],
+        markerInRef: 10.5,
+        markerOutRef: 22.0,
+        made: { cols: [390.2, 405.6, 421.1], y0: 212.2, dy: 15.5 },
+        p1: { col1X: 474.1, col1Y: 212.2, col2X: 557.5, col2Y: 213.1, dx: 15.25, dy: 15.25 },
+        p2: {
+          configs: [
+            { key: "q13", cols: [277.0, 293.1] },
+            { key: "q14", cols: [341.7, 357.5] }
+          ],
+          y0: 438.0,
+          dy: 15.35
+        },
+        p3: {
+          configs: [
+            { key: "q15", cols: [277.7, 293.0, 308.2, 323.3], boxRef: { x: 270, y: 530 } },
+            { key: "q16", cols: [360.8, 375.9, 390.9, 406.0], boxRef: { x: 353, y: 530 } },
+            { key: "q17", cols: [443.3, 458.4, 473.4, 488.5], boxRef: { x: 436, y: 530 } },
+            { key: "q18", cols: [526.2, 541.3, 556.4, 571.5], boxRef: { x: 519, y: 530 } }
+          ],
+          y0: 596.8,
+          dy: 15.15
+        },
+        headerCrop: {
+          x0: 265, x1: 560, y0: 95, y1: 145,
           guideLabel: "VÙNG SỐ PHÁCH (TỰ ĐỘNG ĐỌC PHÁCH)",
           isPhach: true
         }
@@ -1570,12 +1623,17 @@
       const has6 = !!(tpl.extraAnchors && ex && ex.ml && ex.mr);
       const rbpCount = (rbp && rbp.src && rbp.src.length >= 4) ? rbp.src.length : 0;
       const key = `${tpl.id}|${c.tl.x.toFixed(2)},${c.tl.y.toFixed(2)}|${c.tr.x.toFixed(2)},${c.tr.y.toFixed(2)}|${c.bl.x.toFixed(2)},${c.bl.y.toFixed(2)}|${c.br.x.toFixed(2)},${c.br.y.toFixed(2)}` +
-        (has6 ? `|${ex.ml.x.toFixed(2)},${ex.ml.y.toFixed(2)}|${ex.mr.x.toFixed(2)},${ex.mr.y.toFixed(2)}|r${rbpCount}` : "");
+        (has6 ? `|${ex.ml.x.toFixed(2)},${ex.ml.y.toFixed(2)}|${ex.mr.x.toFixed(2)},${ex.mr.y.toFixed(2)}|r${rbpCount}` : (rbpCount >= 6 ? `|r${rbpCount}` : ""));
       if (key !== _cachedHomographyKey) {
-        _cachedHomography = computeHomographyMatrix(
-          [REF_CORNERS.tl, REF_CORNERS.tr, REF_CORNERS.bl, REF_CORNERS.br],
-          [c.tl, c.tr, c.bl, c.br]
-        );
+        _cachedHomography = (!has6 && rbpCount >= 6)
+          ? (computeHomographyLeastSquares(rbp.src, rbp.dst) || computeHomographyMatrix(
+              [REF_CORNERS.tl, REF_CORNERS.tr, REF_CORNERS.bl, REF_CORNERS.br],
+              [c.tl, c.tr, c.bl, c.br]
+            ))
+          : computeHomographyMatrix(
+              [REF_CORNERS.tl, REF_CORNERS.tr, REF_CORNERS.bl, REF_CORNERS.br],
+              [c.tl, c.tr, c.bl, c.br]
+            );
         if (has6) {
           _cachedTopHomography = computeHomographyMatrix(
             [REF_CORNERS.tl, REF_CORNERS.tr, tpl.extraAnchors.ml, tpl.extraAnchors.mr],
@@ -2325,6 +2383,32 @@
           ctx.fillStyle = "#b91c1c";
           ctx.font = `bold ${Math.round(14.5 * scale)}px Inter, sans-serif`;
           ctx.fillText(`TỔNG TN: ${fmtVN(scan.scores.totalTN)} / 7,00 đ`, totPt.x + 10 * scale, totPt.y + 22 * scale);
+        } else if (tplNow.id === "toan10_phach") {
+          const lineMarks = [
+            { x: 604, y: 278, txt: `P1: ${fmtVN(scan.scores.p1)}đ (${scan.scores.p1Correct}/12)` },
+            { x: 446, y: 468, txt: `P2: ${fmtVN(scan.scores.p2)}đ (${scan.scores.p2CorrectY}/8 ý)` },
+            { x: 604, y: 642, txt: `P3: ${fmtVN(scan.scores.p3)}đ (${scan.scores.p3Correct}/4)` }
+          ];
+          ctx.font = `bold ${Math.round(13.5 * scale)}px Inter, sans-serif`;
+          lineMarks.forEach(item => {
+            const pt = refToImagePoint(item.x, item.y);
+            const tw = ctx.measureText(item.txt).width;
+            ctx.fillStyle = "rgba(255, 255, 255, 0.90)";
+            ctx.fillRect(pt.x - 4 * scale, pt.y - 13 * scale, tw + 8 * scale, 18 * scale);
+            ctx.fillStyle = "#dc2626";
+            ctx.fillText(item.txt, pt.x, pt.y);
+          });
+          const totPt = refToImagePoint(600, 678);
+          const totW = 158 * scale;
+          const totH = 32 * scale;
+          ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+          ctx.fillRect(totPt.x, totPt.y, totW, totH);
+          ctx.strokeStyle = "#dc2626";
+          ctx.lineWidth = 2 * scale;
+          ctx.strokeRect(totPt.x, totPt.y, totW, totH);
+          ctx.fillStyle = "#b91c1c";
+          ctx.font = `bold ${Math.round(13.5 * scale)}px Inter, sans-serif`;
+          ctx.fillText(`TN: ${fmtVN(scan.scores.totalTN)} / 7,00 đ`, totPt.x + 8 * scale, totPt.y + 21 * scale);
         }
 
         // Hộp tổng hợp chi tiết ở góc dưới trái (ghi rõ từng Phần 1, 2, 3)
@@ -2943,6 +3027,61 @@
             }
           }
           if (srcArr.length >= 6) {
+            smallPairs = { src: srcArr, dst: dstArr };
+          }
+        }
+      } else if (tpl.smallAnchors && !tpl.extraAnchors && !hintBoxes) {
+        const H_base = computeHomographyMatrix(
+          [tpl.corners.tl, tpl.corners.tr, tpl.corners.bl, tpl.corners.br],
+          [tlOut, trOut, blOut, brOut]
+        );
+        if (H_base) {
+          const sRIn = Math.max(3, Math.round(5.5 * sx));
+          const sROut = Math.max(7, Math.round(11.5 * sx));
+          const sInA = (2 * sRIn) * (2 * sRIn);
+          const sOutA = (2 * sROut) * (2 * sROut);
+          const snapSmallT10 = (px, py, rad) => {
+            let bSc = -1e9, bX = Math.round(px), bY = Math.round(py);
+            const y0 = Math.max(sROut + 1, Math.round(py - rad));
+            const y1 = Math.min(h - sROut - 1, Math.round(py + rad));
+            const x0 = Math.max(sROut + 1, Math.round(px - rad));
+            const x1 = Math.min(w - sROut - 1, Math.round(px + rad));
+            for (let yy = y0; yy <= y1; yy += 2) {
+              for (let xx = x0; xx <= x1; xx += 2) {
+                const inn = boxMean(xx - sRIn, yy - sRIn, xx + sRIn, yy + sRIn);
+                if (inn > 135) continue;
+                const outA = boxMean(xx - sROut, yy - sROut, xx + sROut, yy + sROut);
+                const ring = (outA * sOutA - inn * sInA) / (sOutA - sInA);
+                const sc = ring - inn;
+                if (sc > bSc) { bSc = sc; bX = xx; bY = yy; }
+              }
+            }
+            if (bSc >= 26) {
+              let fb = -1e9, fx = bX, fy = bY;
+              for (let yy = Math.max(sROut + 1, bY - 2); yy <= Math.min(h - sROut - 1, bY + 2); yy++) {
+                for (let xx = Math.max(sROut + 1, bX - 2); xx <= Math.min(w - sROut - 1, bX + 2); xx++) {
+                  const inn = boxMean(xx - sRIn, yy - sRIn, xx + sRIn, yy + sRIn);
+                  const outA = boxMean(xx - sROut, yy - sROut, xx + sROut, yy + sROut);
+                  const sc = (outA * sOutA - inn * sInA) / (sOutA - sInA) - inn;
+                  if (sc > fb) { fb = sc; fx = xx; fy = yy; }
+                }
+              }
+              return { x: fx, y: fy, ok: true };
+            }
+            return null;
+          };
+          const srcArr = [tpl.corners.tl, tpl.corners.tr, tpl.corners.bl, tpl.corners.br];
+          const dstArr = [{ x: tlOut.x, y: tlOut.y }, { x: trOut.x, y: trOut.y }, { x: blOut.x, y: blOut.y }, { x: brOut.x, y: brOut.y }];
+          const tol = Math.max(12, Math.round(0.03 * w));
+          for (const sa of tpl.smallAnchors) {
+            const den = H_base[6] * sa.x + H_base[7] * sa.y + 1.0;
+            if (Math.abs(den) < 1e-6) continue;
+            const px = (H_base[0] * sa.x + H_base[1] * sa.y + H_base[2]) / den;
+            const py = (H_base[3] * sa.x + H_base[4] * sa.y + H_base[5]) / den;
+            const sn = snapSmallT10(px, py, tol);
+            if (sn) { srcArr.push(sa); dstArr.push({ x: sn.x, y: sn.y }); }
+          }
+          if (srcArr.length >= 10) {
             smallPairs = { src: srcArr, dst: dstArr };
           }
         }
